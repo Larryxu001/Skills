@@ -1,0 +1,3 @@
+interface:
+  display_name: "YouTube Caption Archive"
+  short_description: "Archive YouTube captions into local playable HTML pages."
