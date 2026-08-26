@@ -53,10 +53,13 @@ def safe_name(value):
 
 def normalize_channel_url(url):
     """Turn a YouTube channel homepage URL into its Videos-tab URL."""
-    value = str(url).strip()
+    value = str(url).strip().strip("<>")
+    markdown_match = re.match(r"\[[^\]]+\]\((https?://[^)]+)\)", value)
+    if markdown_match:
+        value = markdown_match.group(1).strip()
     parsed = urllib.parse.urlsplit(value)
     host = parsed.netloc.lower().split(":", 1)[0]
-    path = parsed.path.rstrip("/")
+    path = urllib.parse.unquote(parsed.path).rstrip("/")
     parts = [part for part in path.split("/") if part]
     is_youtube = host in {"youtube.com", "www.youtube.com", "m.youtube.com"}
     is_channel_root = is_youtube and (
@@ -559,10 +562,14 @@ def write_launcher(root, folder, channel):
     mac_content = f'''#!/bin/zsh
 set -u
 CHANNEL_DIR="${{0:A:h}}"
-ROOT_DIR="${{CHANNEL_DIR:h}}"
+ARCHIVE_ROOT="${{CHANNEL_DIR:h}}"
+PROJECT_ROOT="$ARCHIVE_ROOT"
+if [ ! -f "$PROJECT_ROOT/youtube_caption.py" ]; then
+  PROJECT_ROOT="${{ARCHIVE_ROOT:h}}"
+fi
 
-cd "$ROOT_DIR" || exit 1
-python3 "$ROOT_DIR/youtube_caption.py" --open --output "$ROOT_DIR" --page "{relative_url}"
+cd "$PROJECT_ROOT" || exit 1
+python3 "$PROJECT_ROOT/youtube_caption.py" --open --output "$ARCHIVE_ROOT" --page "{relative_url}"
 '''
     mac_launcher.write_text(mac_content, encoding="utf-8")
     mac_launcher.chmod(0o755)
@@ -571,10 +578,12 @@ python3 "$ROOT_DIR/youtube_caption.py" --open --output "$ROOT_DIR" --page "{rela
     win_content = f'''@echo off
 setlocal
 set "CHANNEL_DIR=%~dp0"
-for %%I in ("%CHANNEL_DIR%..") do set "ROOT_DIR=%%~fI"
-cd /d "%ROOT_DIR%" || exit /b 1
-py -3 "%ROOT_DIR%\\youtube_caption.py" --open --output "%ROOT_DIR%" --page "{relative_url}"
-if errorlevel 1 python "%ROOT_DIR%\\youtube_caption.py" --open --output "%ROOT_DIR%" --page "{relative_url}"
+for %%I in ("%CHANNEL_DIR%..") do set "ARCHIVE_ROOT=%%~fI"
+set "PROJECT_ROOT=%ARCHIVE_ROOT%"
+if not exist "%PROJECT_ROOT%\\youtube_caption.py" for %%I in ("%ARCHIVE_ROOT%..") do set "PROJECT_ROOT=%%~fI"
+cd /d "%PROJECT_ROOT%" || exit /b 1
+py -3 "%PROJECT_ROOT%\\youtube_caption.py" --open --output "%ARCHIVE_ROOT%" --page "{relative_url}"
+if errorlevel 1 python "%PROJECT_ROOT%\\youtube_caption.py" --open --output "%ARCHIVE_ROOT%" --page "{relative_url}"
 '''
     with win_launcher.open("w", encoding="utf-8", newline="\r\n") as handle:
         handle.write(win_content)
@@ -590,10 +599,15 @@ function q(s) {{
 
 var appPath = ObjC.unwrap($.NSBundle.mainBundle.bundlePath);
 var channelDir = ObjC.unwrap($(appPath).stringByDeletingLastPathComponent);
-var rootDir = ObjC.unwrap($(channelDir).stringByDeletingLastPathComponent);
+var archiveRoot = ObjC.unwrap($(channelDir).stringByDeletingLastPathComponent);
+var projectRoot = archiveRoot;
+var fm = $.NSFileManager.defaultManager;
+if (!fm.fileExistsAtPath(archiveRoot + "/youtube_caption.py")) {{
+  projectRoot = ObjC.unwrap($(archiveRoot).stringByDeletingLastPathComponent);
+}}
 var page = {json.dumps(relative_url)};
-var scriptPath = rootDir + "/youtube_caption.py";
-var cmd = "nohup python3 " + q(scriptPath) + " --open --output " + q(rootDir) + " --page " + q(page) + " >/tmp/youtube-caption-archive.log 2>&1 &";
+var scriptPath = projectRoot + "/youtube_caption.py";
+var cmd = "nohup python3 " + q(scriptPath) + " --open --output " + q(archiveRoot) + " --page " + q(page) + " >/tmp/youtube-caption-archive.log 2>&1 &";
 $.system(cmd);
 '''
     try:
