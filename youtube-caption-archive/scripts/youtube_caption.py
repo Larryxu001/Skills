@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal YouTube channel caption-to-HTML archiver."""
+"""Archive YouTube channel captions into local playable HTML pages."""
 
 import argparse
 import html
@@ -10,6 +10,7 @@ import sys
 import time
 import urllib.request
 import urllib.parse
+import csv
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -21,7 +22,7 @@ def run_json(args):
         result = subprocess.run(command, check=True, text=True, capture_output=True)
         return json.loads(result.stdout)
     except FileNotFoundError:
-        raise SystemExit("找不到 yt-dlp。请先运行：brew install yt-dlp")
+        raise SystemExit("找不到 yt-dlp。请先安装：macOS 可运行 brew install yt-dlp；Windows 可运行 winget install yt-dlp.yt-dlp")
     except (subprocess.CalledProcessError, json.JSONDecodeError) as exc:
         detail = getattr(exc, "stderr", "") or str(exc)
         raise RuntimeError(detail.strip()) from exc
@@ -67,7 +68,46 @@ def published_at(info, timezone_name="Asia/Shanghai"):
     date = info.get("upload_date") or info.get("release_date") or ""
     if len(date) == 8 and date.isdigit():
         date = f"{date[:4]}-{date[4:6]}-{date[6:]}"
-    return f"{date}（具体时间暂不可用）" if date else "未知"
+    return date or "未知"
+
+
+def format_count(value):
+    if value is None or value == "":
+        return "—"
+    try:
+        number = int(float(value))
+    except (TypeError, ValueError, OverflowError):
+        return "—"
+    if number >= 100_000_000:
+        text = f"{number / 100_000_000:.1f}".rstrip("0").rstrip(".")
+        return f"{text}亿"
+    if number >= 10_000:
+        text = f"{number / 10_000:.1f}".rstrip("0").rstrip(".")
+        return f"{text}万"
+    return f"{number:,}"
+
+
+def video_stats(info):
+    return {
+        "view_count": info.get("view_count"),
+        "like_count": info.get("like_count"),
+        "comment_count": info.get("comment_count"),
+    }
+
+
+def stats_text(record):
+    return " · ".join([
+        f"👁 {format_count(record.get('view_count'))}",
+        f"👍 {format_count(record.get('like_count'))}",
+        f"💬 {format_count(record.get('comment_count'))}",
+    ])
+
+
+def meta_html(channel, record):
+    video_id = record.get("id") or ""
+    publish_time = record.get("published_at") or record.get("date") or "未知"
+    url = f"https://www.youtube.com/watch?v={video_id}"
+    return f'<div class="meta">{html.escape(channel)} · {html.escape(publish_time)} · {html.escape(stats_text(record))} · <a href="{url}" target="_blank" rel="noopener">YouTube 原始链接</a></div>'
 
 
 def choose_track(info, languages):
@@ -117,9 +157,8 @@ main{max-width:1500px;margin:auto;padding:24px}.meta{color:var(--muted);margin-b
 def video_html(info, channel, source, language, segments):
     video_id = info["id"]
     title = html.escape(info.get("title") or video_id)
-    uploader = html.escape(channel)
     publish_time = info.get("published_at") or published_at(info)
-    url = f"https://www.youtube.com/watch?v={video_id}"
+    meta_record = {"id": video_id, "published_at": publish_time, **video_stats(info)}
     rows = "\n".join(
         f'<div class="line"><button class="time" onclick="seek({int(sec)})">{timestamp(sec)}</button><div>{html.escape(text)}</div></div>'
         for sec, text in segments
@@ -128,7 +167,7 @@ def video_html(info, channel, source, language, segments):
         rows = '<p class="empty">此视频目前没有 YouTube 字幕，但仍可在左侧正常观看。</p>'
     language_meta = f" · 语言：{html.escape(language)}" if language else ""
     return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><style>{STYLE}</style></head>
-<body><main><h1>{title}</h1><div class="meta">{uploader} · 发布时间（北京时间）：{html.escape(publish_time)} · <a href="{url}" target="_blank" rel="noopener">YouTube 原始链接</a></div>
+<body><main><h1>{title}</h1>{meta_html(channel, meta_record)}
 <div class="layout"><section class="video"><div class="player"><div id="player"></div></div></section>
 <section class="transcript"><div class="source">字幕来源：{html.escape(source)}{language_meta}</div>{rows}</section></div></main>
 <script src="https://www.youtube.com/iframe_api"></script><script>
@@ -152,42 +191,182 @@ def write_index(folder, channel, records):
     items = []
     for record in sorted(records, key=lambda row: row.get("date", ""), reverse=True):
         if record.get("file"):
-            publish_time = record.get("published_at") or (f'{record.get("date")}（具体时间暂不可用）' if record.get("date") else "未知")
-            items.append(f'<li><a href="{html.escape(record["file"])}"><strong>{html.escape(record["title"])}</strong></a><br><span class="source">发布时间（北京时间）：{html.escape(publish_time)} · {html.escape(record.get("source", ""))}</span></li>')
+            publish_time = record.get("published_at") or record.get("date") or "未知"
+            items.append(f'<li><a href="{html.escape(record["file"])}"><strong>{html.escape(record["title"])}</strong></a><br><span class="source">{html.escape(publish_time)} · {html.escape(stats_text(record))} · {html.escape(record.get("source", ""))}</span></li>')
     body = "\n".join(items) or "<p>尚无已生成字幕页面的视频。</p>"
     page = f'<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(channel)}</title><style>{STYLE}</style></head><body><main><h1>{html.escape(channel)}</h1><div class="list"><ol>{body}</ol></div></main></body></html>'
     (folder / "index.html").write_text(page, encoding="utf-8")
 
 
+def write_video_list(folder, records):
+    """Write a portable CSV list for spreadsheet use on macOS and Windows."""
+    fields = [
+        "title",
+        "video_id",
+        "url",
+        "published_at",
+        "views",
+        "likes",
+        "comments",
+        "status",
+        "caption_source",
+        "html_file",
+    ]
+    path = folder / "videos.csv"
+    rows = sorted(records, key=lambda row: row.get("date", ""), reverse=True)
+    with path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        for record in rows:
+            video_id = record.get("id") or ""
+            writer.writerow({
+                "title": record.get("title", ""),
+                "video_id": video_id,
+                "url": f"https://www.youtube.com/watch?v={video_id}" if video_id else "",
+                "published_at": record.get("published_at") or record.get("date") or "",
+                "views": record.get("view_count") if record.get("view_count") is not None else "",
+                "likes": record.get("like_count") if record.get("like_count") is not None else "",
+                "comments": record.get("comment_count") if record.get("comment_count") is not None else "",
+                "status": record.get("status", ""),
+                "caption_source": record.get("source", ""),
+                "html_file": record.get("file", ""),
+            })
+
+
+def discover_channels(root):
+    channels = []
+    for archive_path in sorted(root.glob("*/.caption-archive.json")):
+        folder = archive_path.parent
+        try:
+            archive = json.loads(archive_path.read_text("utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        records = list(archive.values())
+        channels.append({
+            "name": folder.name,
+            "folder": folder.name,
+            "count": len(records),
+            "done": sum(1 for record in records if record.get("status") == "done"),
+            "no_subtitles": sum(1 for record in records if record.get("status") == "no_subtitles"),
+        })
+    return channels
+
+
+def write_root_index(root):
+    channels = discover_channels(root)
+    items = []
+    for channel in channels:
+        url = urllib.parse.quote(channel["folder"]) + "/index.html"
+        items.append(
+            f'<li><a href="{url}"><strong>{html.escape(channel["name"])}</strong></a>'
+            f'<br><span class="source">{channel["count"]} 条视频 · {channel["done"]} 条有字幕 · {channel["no_subtitles"]} 条无字幕</span></li>'
+        )
+    body = "\n".join(items) or "<p>还没有生成频道档案。先运行更新命令抓取一个 YouTube 频道。</p>"
+    page = f'<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>YouTube 字幕档案</title><style>{STYLE}</style></head><body><main><h1>YouTube 字幕档案</h1><div class="list"><ol>{body}</ol></div></main></body></html>'
+    (root / "index.html").write_text(page, encoding="utf-8")
+
+
+def write_root_launchers(root):
+    mac_launcher = root / "打开字幕档案.command"
+    mac_content = '''#!/bin/zsh
+set -u
+ROOT_DIR="${0:A:h}"
+
+cd "$ROOT_DIR" || exit 1
+python3 "$ROOT_DIR/open_archive.py" --root "$ROOT_DIR" --page "index.html"
+'''
+    mac_launcher.write_text(mac_content, encoding="utf-8")
+    mac_launcher.chmod(0o755)
+
+    win_launcher = root / "打开字幕档案.bat"
+    win_content = '''@echo off
+setlocal
+set "ROOT_DIR=%~dp0"
+cd /d "%ROOT_DIR%" || exit /b 1
+py -3 "%ROOT_DIR%\\open_archive.py" --root "%ROOT_DIR%" --page "index.html"
+if errorlevel 1 python "%ROOT_DIR%\\open_archive.py" --root "%ROOT_DIR%" --page "index.html"
+'''
+    with win_launcher.open("w", encoding="utf-8", newline="\r\n") as handle:
+        handle.write(win_content)
+
+
+def write_update_launcher(root):
+    mac_launcher = root / "更新频道字幕.command"
+    mac_content = '''#!/bin/zsh
+set -u
+ROOT_DIR="${0:A:h}"
+
+cd "$ROOT_DIR" || exit 1
+echo "正在读取 channels.json 并增量更新频道字幕……"
+echo
+python3 "$ROOT_DIR/youtube_caption.py" --config "$ROOT_DIR/channels.json" --output "$ROOT_DIR"
+echo
+echo "更新完成。已处理的视频会自动跳过。"
+echo "按任意键关闭窗口。"
+read -k 1
+'''
+    mac_launcher.write_text(mac_content, encoding="utf-8")
+    mac_launcher.chmod(0o755)
+
+    win_launcher = root / "更新频道字幕.bat"
+    win_content = '''@echo off
+setlocal
+set "ROOT_DIR=%~dp0"
+cd /d "%ROOT_DIR%" || exit /b 1
+echo 正在读取 channels.json 并增量更新频道字幕……
+echo.
+py -3 "%ROOT_DIR%\\youtube_caption.py" --config "%ROOT_DIR%\\channels.json" --output "%ROOT_DIR%"
+if errorlevel 1 python "%ROOT_DIR%\\youtube_caption.py" --config "%ROOT_DIR%\\channels.json" --output "%ROOT_DIR%"
+echo.
+echo 更新完成。已处理的视频会自动跳过。
+pause
+'''
+    with win_launcher.open("w", encoding="utf-8", newline="\r\n") as handle:
+        handle.write(win_content)
+
+
+def update_existing_page_meta(folder, channel, video_id, record):
+    filename = record.get("file")
+    if not filename:
+        return False
+    path = folder / filename
+    if not path.exists():
+        return False
+    text = path.read_text(encoding="utf-8")
+    enriched = {"id": video_id, **record}
+    new_text, count = re.subn(r'<div class="meta">.*?</div>', meta_html(channel, enriched), text, count=1)
+    if count and new_text != text:
+        path.write_text(new_text, encoding="utf-8")
+        return True
+    return False
+
+
 def write_launcher(root, folder, channel):
-    """Create a Finder-friendly launcher that opens this channel over localhost."""
-    launcher = folder / f"打开 {safe_name(channel)} 字幕.command"
+    """Create platform launchers that open this channel over localhost."""
     relative_url = urllib.parse.quote(folder.name) + "/index.html"
-    content = f'''#!/bin/zsh
+    mac_launcher = folder / f"打开 {safe_name(channel)} 字幕.command"
+    mac_content = f'''#!/bin/zsh
 set -u
 CHANNEL_DIR="${{0:A:h}}"
 ROOT_DIR="${{CHANNEL_DIR:h}}"
-PORT=8765
-URL="http://127.0.0.1:${{PORT}}/{relative_url}"
-
-if /usr/sbin/lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
-  /usr/bin/open "$URL"
-  exit 0
-fi
 
 cd "$ROOT_DIR" || exit 1
-echo "正在打开：{channel}"
-echo "观看期间请保留此窗口；结束时按 Control + C。"
-python3 -m http.server "$PORT" --bind 127.0.0.1 &
-SERVER_PID=$!
-cleanup() {{ kill "$SERVER_PID" >/dev/null 2>&1 || true; }}
-trap cleanup EXIT INT TERM
-sleep 1
-/usr/bin/open "$URL"
-wait "$SERVER_PID"
+python3 "$ROOT_DIR/open_archive.py" --root "$ROOT_DIR" --page "{relative_url}"
 '''
-    launcher.write_text(content, encoding="utf-8")
-    launcher.chmod(0o755)
+    mac_launcher.write_text(mac_content, encoding="utf-8")
+    mac_launcher.chmod(0o755)
+
+    win_launcher = folder / f"打开 {safe_name(channel)} 字幕.bat"
+    win_content = f'''@echo off
+setlocal
+set "CHANNEL_DIR=%~dp0"
+for %%I in ("%CHANNEL_DIR%..") do set "ROOT_DIR=%%~fI"
+cd /d "%ROOT_DIR%" || exit /b 1
+py -3 "%ROOT_DIR%\\open_archive.py" --root "%ROOT_DIR%" --page "{relative_url}"
+if errorlevel 1 python "%ROOT_DIR%\\open_archive.py" --root "%ROOT_DIR%" --page "{relative_url}"
+'''
+    with win_launcher.open("w", encoding="utf-8", newline="\r\n") as handle:
+        handle.write(win_content)
 
 
 def ensure_no_subtitle_pages(folder, channel, archive):
@@ -198,14 +377,83 @@ def ensure_no_subtitle_pages(folder, channel, archive):
             continue
         date = record.get("date", "")
         filename = f"{date + '_' if date else ''}{video_id}.html"
-        info = {"id": video_id, "title": record.get("title", video_id), "upload_date": date.replace("-", ""), "published_at": record.get("published_at")}
+        info = {
+            "id": video_id,
+            "title": record.get("title", video_id),
+            "upload_date": date.replace("-", ""),
+            "published_at": record.get("published_at"),
+            **video_stats(record),
+        }
         (folder / filename).write_text(video_html(info, channel, "无字幕", "", []), encoding="utf-8")
         record.update({"source": "无字幕", "file": filename})
         changed = True
     return changed
 
 
-def process_channel(root, channel_cfg, retry_missing=False, limit=None):
+def needs_publish_metadata(record):
+    publish_time = record.get("published_at") or ""
+    return (
+        record.get("status") == "no_subtitles"
+        and (not publish_time or publish_time == "未知" or "具体时间暂不可用" in publish_time)
+    )
+
+
+def needs_stats_metadata(record):
+    return any(record.get(key) is None for key in ("view_count", "like_count", "comment_count"))
+
+
+def refresh_no_subtitle_metadata(folder, channel, archive, archive_path, timezone_name, delay_seconds=0, metadata_limit=None):
+    """Fetch precise publish timestamps and stats for existing archived pages."""
+    changed = False
+    targets = [
+        (video_id, record)
+        for video_id, record in archive.items()
+        if needs_stats_metadata(record) or needs_publish_metadata(record)
+    ]
+    if metadata_limit is not None:
+        targets = targets[:max(0, metadata_limit)]
+    for index, (video_id, record) in enumerate(targets, 1):
+        print(f"[{channel}] 回填发布时间/播放数据 {index}/{len(targets)} {record.get('title', video_id)}", flush=True)
+        try:
+            info = run_json(["--skip-download", "--dump-single-json", f"https://www.youtube.com/watch?v={video_id}"])
+        except Exception as exc:
+            print(f"  元数据回填失败（稍后可重试）：{exc}", file=sys.stderr)
+            if delay_seconds:
+                time.sleep(delay_seconds)
+            continue
+        publish_time = published_at(info, timezone_name)
+        date = info.get("upload_date") or record.get("date", "")
+        display_date = f"{date[:4]}-{date[4:6]}-{date[6:]}" if len(date) == 8 and date.isdigit() else date
+        old_file = record.get("file") or ""
+        filename = old_file or f"{display_date + '_' if display_date else ''}{video_id}.html"
+        page_info = {
+            "id": video_id,
+            "title": info.get("title") or record.get("title", video_id),
+            "upload_date": (display_date or "").replace("-", ""),
+            "published_at": publish_time,
+            **video_stats(info),
+        }
+        record.update({
+            "status": record.get("status") or "no_subtitles",
+            "title": page_info["title"],
+            "date": display_date,
+            "published_at": publish_time,
+            **video_stats(info),
+            "source": record.get("source") or "无字幕",
+            "file": filename,
+        })
+        if record.get("status") == "no_subtitles":
+            (folder / filename).write_text(video_html(page_info, channel, "无字幕", "", []), encoding="utf-8")
+        else:
+            update_existing_page_meta(folder, channel, video_id, record)
+        changed = True
+        archive_path.write_text(json.dumps(archive, ensure_ascii=False, indent=2), encoding="utf-8")
+        if delay_seconds:
+            time.sleep(delay_seconds)
+    return changed
+
+
+def process_channel(root, channel_cfg, retry_missing=False, limit=None, metadata_limit=None):
     channel_url = normalize_channel_url(channel_cfg["url"])
     playlist = run_json(["--flat-playlist", "--dump-single-json", channel_url])
     channel = (channel_cfg.get("name") or playlist.get("channel") or
@@ -220,12 +468,14 @@ def process_channel(root, channel_cfg, retry_missing=False, limit=None):
     entries = playlist.get("entries") or []
     batch_size = limit if limit is not None else channel_cfg.get("batch_size", 50)
     delay_seconds = max(0, float(channel_cfg.get("delay_seconds", 2)))
+    if metadata_limit is not None and metadata_limit > 0 and refresh_no_subtitle_metadata(folder, channel, archive, archive_path, channel_cfg.get("timezone", "Asia/Shanghai"), delay_seconds, metadata_limit):
+        archive_path.write_text(json.dumps(archive, ensure_ascii=False, indent=2), encoding="utf-8")
     attempted = 0
     for position, entry in enumerate(entries, 1):
         video_id = entry.get("id")
         if not video_id or (video_id in archive and not (retry_missing and archive[video_id].get("status") == "no_subtitles")):
             continue
-        if batch_size and attempted >= batch_size:
+        if batch_size is not None and attempted >= batch_size:
             print(f"[{channel}] 本批已处理 {attempted} 条未归档视频，下次将继续更早的视频。")
             break
         attempted += 1
@@ -233,13 +483,14 @@ def process_channel(root, channel_cfg, retry_missing=False, limit=None):
         try:
             info = run_json(["--skip-download", "--dump-single-json", f"https://www.youtube.com/watch?v={video_id}"])
             publish_time = published_at(info, channel_cfg.get("timezone", "Asia/Shanghai"))
+            stats = video_stats(info)
             selected = choose_track(info, languages)
             if not selected:
                 date = info.get("upload_date") or ""
                 display_date = f"{date[:4]}-{date[4:6]}-{date[6:]}" if len(date) == 8 else date
                 filename = f"{display_date + '_' if display_date else ''}{video_id}.html"
                 (folder / filename).write_text(video_html(info, channel, "无字幕", "", []), encoding="utf-8")
-                archive[video_id] = {"status": "no_subtitles", "title": info.get("title", video_id), "date": display_date, "published_at": publish_time, "source": "无字幕", "file": filename}
+                archive[video_id] = {"status": "no_subtitles", "title": info.get("title", video_id), "date": display_date, "published_at": publish_time, **stats, "source": "无字幕", "file": filename}
             else:
                 source, language, subtitle_url = selected
                 segments = fetch_segments(subtitle_url)
@@ -247,7 +498,7 @@ def process_channel(root, channel_cfg, retry_missing=False, limit=None):
                 display_date = f"{date[:4]}-{date[4:6]}-{date[6:]}" if len(date) == 8 else date
                 filename = f"{display_date + '_' if display_date else ''}{video_id}.html"
                 (folder / filename).write_text(video_html(info, channel, source, language, segments), encoding="utf-8")
-                archive[video_id] = {"status": "done", "title": info.get("title", video_id), "date": display_date, "published_at": publish_time, "source": source, "file": filename}
+                archive[video_id] = {"status": "done", "title": info.get("title", video_id), "date": display_date, "published_at": publish_time, **stats, "source": source, "file": filename}
         except Exception as exc:
             print(f"  跳过（稍后可重试）：{exc}", file=sys.stderr)
             if delay_seconds:
@@ -256,22 +507,54 @@ def process_channel(root, channel_cfg, retry_missing=False, limit=None):
         archive_path.write_text(json.dumps(archive, ensure_ascii=False, indent=2), encoding="utf-8")
         if delay_seconds:
             time.sleep(delay_seconds)
-    write_index(folder, channel, list(archive.values()))
+    for video_id, record in archive.items():
+        record.setdefault("id", video_id)
+    archive_path.write_text(json.dumps(archive, ensure_ascii=False, indent=2), encoding="utf-8")
+    records = list(archive.values())
+    write_index(folder, channel, records)
+    write_video_list(folder, records)
     write_launcher(root, folder, channel)
+    return channel
+
+
+def config_from_args(args):
+    if args.channel:
+        channel = {
+            "url": args.channel,
+            "batch_size": args.batch_size,
+            "delay_seconds": args.delay_seconds,
+            "timezone": args.timezone,
+            "languages": args.languages.split(",") if args.languages else ["zh-Hans", "zh-Hant", "zh.*", "en.*", "en"],
+        }
+        if args.name:
+            channel["name"] = args.name
+        return {"channels": [channel]}
+    return json.loads(Path(args.config).read_text(encoding="utf-8"))
 
 
 def main():
-    parser = argparse.ArgumentParser(description="批量把 YouTube 频道字幕整理为 HTML")
-    parser.add_argument("--config", default="channels.json")
-    parser.add_argument("--output", default=".")
+    parser = argparse.ArgumentParser(description="把 YouTube 频道字幕和视频列表整理为本地可播放 HTML 档案")
+    parser.add_argument("--config", default="channels.json", help="频道配置文件；未传 --channel 时使用")
+    parser.add_argument("--channel", help="单个 YouTube 频道 URL；可直接传 https://www.youtube.com/@handle")
+    parser.add_argument("--name", help="单频道模式下自定义本地文件夹名称")
+    parser.add_argument("--output", default=".", help="输出目录")
+    parser.add_argument("--batch-size", type=int, default=50, help="单频道模式下每次最多处理多少条未归档视频")
+    parser.add_argument("--delay-seconds", type=float, default=2, help="单频道模式下每条视频之间等待秒数")
+    parser.add_argument("--timezone", default="Asia/Shanghai", help="发布时间显示时区")
+    parser.add_argument("--languages", help='字幕语言优先级，逗号分隔，例如 "zh-Hans,zh-Hant,zh.*,en.*,en"')
     parser.add_argument("--limit", type=int, help="本次每个频道最多处理 N 条未归档视频")
+    parser.add_argument("--metadata-limit", type=int, help="本次每个频道最多回填 N 条旧视频的发布时间、观看数、点赞数和评论数")
     parser.add_argument("--retry-missing", action="store_true", help="重新检查之前无字幕的视频")
     args = parser.parse_args()
-    config = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    config = config_from_args(args)
     root = Path(args.output).expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
     for channel in config.get("channels", []):
-        process_channel(root, channel, args.retry_missing, args.limit)
+        process_channel(root, channel, args.retry_missing, args.limit, args.metadata_limit)
+    write_root_index(root)
+    write_root_launchers(root)
+    if (root / "channels.json").exists():
+        write_update_launcher(root)
     print(f"完成：{root}")
 
 
