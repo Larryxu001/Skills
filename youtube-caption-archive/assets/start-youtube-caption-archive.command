@@ -27,8 +27,16 @@ echo
 echo "开始抓取。不会下载视频文件，只会生成 HTML 和 CSV。"
 echo
 python3 "$ROOT_DIR/youtube_caption.py" --channel "$CHANNEL_URL" --output "$ROOT_DIR/archive" --batch-size "$BATCH_SIZE"
+STATUS=$?
 
 echo
-echo "完成后可打开 archive 文件夹里的：打开字幕档案.command"
+if [ "$STATUS" -eq 0 ]; then
+  echo "抓取完成，正在自动打开结果……"
+  python3 "$ROOT_DIR/youtube_caption.py" --open --output "$ROOT_DIR/archive"
+else
+  echo "抓取过程中出现错误，请保留此窗口中的信息。"
+fi
+echo
 echo "按任意键关闭窗口。"
 read -k 1
+exit "$STATUS"

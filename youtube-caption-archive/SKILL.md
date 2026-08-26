@@ -21,7 +21,9 @@ If this skill is installed as a standalone skill rather than used inside the sou
 - `assets/start-youtube-caption-archive.command` on macOS, optionally renamed to `开始抓取 YouTube 字幕.command`
 - `assets/start-youtube-caption-archive.bat` on Windows, optionally renamed to `开始抓取 YouTube 字幕.bat`
 
-The simplest interactive run is:
+For non-technical users, prefer the double-click launchers above: they prompt for a YouTube channel URL, default to a conservative batch size, archive the channel, then open the generated result automatically.
+
+The simplest command-line interactive run is:
 
 ```bash
 python3 youtube_caption.py --interactive

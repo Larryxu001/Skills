@@ -21,7 +21,15 @@ echo 开始抓取。不会下载视频文件，只会生成 HTML 和 CSV。
 echo.
 py -3 "%ROOT_DIR%\youtube_caption.py" --channel "%CHANNEL_URL%" --output "%ROOT_DIR%\archive" --batch-size "%BATCH_SIZE%"
 if errorlevel 1 python "%ROOT_DIR%\youtube_caption.py" --channel "%CHANNEL_URL%" --output "%ROOT_DIR%\archive" --batch-size "%BATCH_SIZE%"
+if errorlevel 1 (
+  echo.
+  echo 抓取过程中出现错误，请保留此窗口中的信息。
+  pause
+  exit /b 1
+)
 
 echo.
-echo 完成后可打开 archive 文件夹里的：打开字幕档案.bat
+echo 抓取完成，正在自动打开结果……
+py -3 "%ROOT_DIR%\youtube_caption.py" --open --output "%ROOT_DIR%\archive"
+if errorlevel 1 python "%ROOT_DIR%\youtube_caption.py" --open --output "%ROOT_DIR%\archive"
 pause
