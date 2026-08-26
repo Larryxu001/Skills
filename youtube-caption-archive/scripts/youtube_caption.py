@@ -27,7 +27,6 @@ DEFAULT_BATCH_SIZE = 100
 DEFAULT_DELAY_SECONDS = 2
 DEFAULT_TIMEZONE = "Asia/Shanghai"
 DEFAULT_LANGUAGES = ["zh-Hans", "zh-Hant", "zh.*", "en.*", "en"]
-LAST_TASK_FILE = ".youtube-caption-last.json"
 SERVER_STATE_FILE = ".youtube-caption-server.json"
 
 
@@ -487,46 +486,6 @@ def interactive_config(args):
     return args
 
 
-def load_last_task(root):
-    path = Path(root).expanduser().resolve() / LAST_TASK_FILE
-    if not path.exists():
-        return None
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-
-
-def save_last_task(root, channel_cfg, channel_name, channel_folder):
-    path = Path(root).expanduser().resolve() / LAST_TASK_FILE
-    data = {
-        "url": channel_cfg.get("url"),
-        "name": channel_name,
-        "folder": channel_folder.name,
-        "batch_size": channel_cfg.get("batch_size"),
-        "delay_seconds": channel_cfg.get("delay_seconds"),
-        "timezone": channel_cfg.get("timezone"),
-        "languages": channel_cfg.get("languages"),
-    }
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-
-
-def resume_last_config(root, args):
-    last = load_last_task(root)
-    if not last or not last.get("url"):
-        raise SystemExit("没有找到上次任务。请先运行一次“开始抓取 YouTube 字幕”。")
-    channel = {
-        "url": last["url"],
-        "batch_size": args.batch_size or last.get("batch_size") or DEFAULT_BATCH_SIZE,
-        "delay_seconds": last.get("delay_seconds") or args.delay_seconds,
-        "timezone": last.get("timezone") or args.timezone,
-        "languages": last.get("languages") or DEFAULT_LANGUAGES,
-    }
-    if last.get("name"):
-        channel["name"] = last["name"]
-    return {"channels": [channel]}
-
-
 def is_rate_limit_error(exc):
     text = str(exc).lower()
     return "429" in text or "too many requests" in text
@@ -797,7 +756,6 @@ def main():
     parser.add_argument("--interactive", action="store_true", help="交互式输入频道链接和本次数量")
     parser.add_argument("--open", action="store_true", help="启动本地 HTTP 服务并打开已生成档案")
     parser.add_argument("--open-after", action="store_true", help="抓取完成后自动打开刚处理的频道页")
-    parser.add_argument("--resume-last", action="store_true", help="继续上次输入的频道")
     parser.add_argument("--page", default="index.html", help="配合 --open 使用，要打开的相对 HTML 页面")
     args = parser.parse_args()
     if args.open:
@@ -807,14 +765,10 @@ def main():
         args = interactive_config(args)
     root = Path(args.output).expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
-    if args.resume_last:
-        config = resume_last_config(root, args)
-    else:
-        config = config_from_args(args)
+    config = config_from_args(args)
     processed = []
     for channel in config.get("channels", []):
         channel_name, folder = process_channel(root, channel, args.retry_missing, args.limit, args.metadata_limit)
-        save_last_task(root, channel, channel_name, folder)
         processed.append((channel_name, folder))
     write_root_index(root)
     if (root / "channels.json").exists():

@@ -11,12 +11,11 @@ Use this skill when the user wants to archive a YouTube channel's public video l
 
 ## Core Tool
 
-Prefer the repository's single-file Python CLI. For the minimum usable setup, `scripts/youtube_caption.py` is enough: it can archive channels, generate pages, remember the last channel, and open the local archive over HTTP.
+Prefer the repository's single-file Python CLI. For the minimum usable setup, `scripts/youtube_caption.py` is enough: it can archive channels, generate pages, incrementally skip completed videos, and open the local archive over HTTP.
 
 If this skill is installed as a standalone skill rather than used inside the source repository, copy these bundled files into a user workspace as needed:
 
 - `scripts/youtube_caption.py`
-- `scripts/open_archive.py` only for compatibility with older workflows
 - `assets/channels.example.json` only for multi-channel config mode
 - `assets/start-youtube-caption-archive.command` on macOS, optionally renamed to `开始抓取 YouTube 字幕.command`
 - `assets/start-youtube-caption-archive.bat` on Windows, optionally renamed to `开始抓取 YouTube 字幕.bat`
@@ -31,7 +30,7 @@ The simplest command-line interactive run is:
 python3 youtube_caption.py --interactive
 ```
 
-It prompts for a channel URL, defaults to 100 videos per run, archives the channel, remembers it, then opens the just-processed channel page when run with `--open-after`.
+It prompts for a channel URL, defaults to 100 videos per run, archives the channel, and opens the just-processed channel page when run with `--open-after`.
 
 To continue a channel, use the same start workflow with the same channel URL. The archive state skips completed videos automatically.
 
@@ -77,12 +76,6 @@ Open generated archives with the single-file CLI:
 
 ```bash
 python3 youtube_caption.py --open --output archive
-```
-
-Older workflows can still use:
-
-```bash
-python3 open_archive.py --root archive --page index.html
 ```
 
 On macOS prefer the generated `.app` launcher inside each channel folder; it avoids Terminal windows. Keep `.command` only for compatibility/debugging. On Windows use the generated `.bat` launcher.
