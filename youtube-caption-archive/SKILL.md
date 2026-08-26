@@ -11,15 +11,29 @@ Use this skill when the user wants to archive a YouTube channel's public video l
 
 ## Core Tool
 
-Prefer the repository's Python CLI. If this skill is installed as a standalone skill rather than used inside the source repository, copy these bundled files into a user workspace first:
+Prefer the repository's single-file Python CLI. For the minimum usable setup, `scripts/youtube_caption.py` is enough: it can archive channels, generate pages, and open the local archive over HTTP.
+
+If this skill is installed as a standalone skill rather than used inside the source repository, copy these bundled files into a user workspace as needed:
 
 - `scripts/youtube_caption.py`
-- `scripts/open_archive.py`
-- `assets/channels.example.json`
+- `scripts/open_archive.py` only for compatibility with older workflows
+- `assets/channels.example.json` only for multi-channel config mode
 - `assets/start-youtube-caption-archive.command` on macOS, optionally renamed to `开始抓取 YouTube 字幕.command`
 - `assets/start-youtube-caption-archive.bat` on Windows, optionally renamed to `开始抓取 YouTube 字幕.bat`
 
-Then run:
+The simplest interactive run is:
+
+```bash
+python3 youtube_caption.py --interactive
+```
+
+Then open results with:
+
+```bash
+python3 youtube_caption.py --open --output archive
+```
+
+For direct command-line use:
 
 ```bash
 python3 youtube_caption.py --channel "https://www.youtube.com/@handle" --output archive
@@ -56,7 +70,13 @@ For large channels, prefer batches of 50–100 and rerun rather than trying to p
 
 ## Viewing Results
 
-Open generated archives with:
+Open generated archives with the single-file CLI:
+
+```bash
+python3 youtube_caption.py --open --output archive
+```
+
+Older workflows can still use:
 
 ```bash
 python3 open_archive.py --root archive --page index.html

@@ -11,6 +11,12 @@ import time
 import urllib.request
 import urllib.parse
 import csv
+import functools
+import http.server
+import socket
+import socketserver
+import threading
+import webbrowser
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -325,6 +331,61 @@ pause
         handle.write(win_content)
 
 
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, format, *args):
+        return
+
+
+def free_port():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def open_archive(root, relative_page="index.html"):
+    """Open generated archive through localhost so YouTube embeds work."""
+    root = Path(root).expanduser().resolve()
+    page = str(relative_page).replace("\\", "/").lstrip("/")
+    target = root / urllib.parse.unquote(page.split("?", 1)[0])
+    if not target.exists():
+        raise SystemExit(f"找不到页面：{target}")
+
+    port = free_port()
+    handler = functools.partial(QuietHandler, directory=str(root))
+    with socketserver.TCPServer(("127.0.0.1", port), handler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        url = f"http://127.0.0.1:{port}/{urllib.parse.quote(page, safe='/?=&%')}"
+        separator = "&" if "?" in url else "?"
+        url = f"{url}{separator}t={int(time.time())}"
+        print(f"正在打开：{url}")
+        print("观看期间请保留此窗口；结束时按 Control + C。")
+        webbrowser.open(url)
+        try:
+            while True:
+                time.sleep(3600)
+        except KeyboardInterrupt:
+            print("\n已关闭。")
+
+
+def interactive_config(args):
+    print("YouTube Caption Archive")
+    print()
+    channel_url = input("请粘贴 YouTube 博主主页链接，例如 https://www.youtube.com/@AlanChen：").strip()
+    if not channel_url:
+        raise SystemExit("没有输入频道链接，已取消。")
+    batch_text = input("每次最多处理多少条新视频？直接回车默认 50：").strip()
+    try:
+        batch_size = int(batch_text) if batch_text else 50
+    except ValueError:
+        raise SystemExit("本次数量必须是数字。")
+    args.channel = channel_url
+    args.batch_size = batch_size
+    if args.output == ".":
+        args.output = "archive"
+    return args
+
+
 def update_existing_page_meta(folder, channel, video_id, record):
     filename = record.get("file")
     if not filename:
@@ -545,7 +606,15 @@ def main():
     parser.add_argument("--limit", type=int, help="本次每个频道最多处理 N 条未归档视频")
     parser.add_argument("--metadata-limit", type=int, help="本次每个频道最多回填 N 条旧视频的发布时间、观看数、点赞数和评论数")
     parser.add_argument("--retry-missing", action="store_true", help="重新检查之前无字幕的视频")
+    parser.add_argument("--interactive", action="store_true", help="交互式输入频道链接和本次数量")
+    parser.add_argument("--open", action="store_true", help="启动本地 HTTP 服务并打开已生成档案")
+    parser.add_argument("--page", default="index.html", help="配合 --open 使用，要打开的相对 HTML 页面")
     args = parser.parse_args()
+    if args.open:
+        open_archive(args.output, args.page)
+        return
+    if args.interactive:
+        args = interactive_config(args)
     config = config_from_args(args)
     root = Path(args.output).expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
