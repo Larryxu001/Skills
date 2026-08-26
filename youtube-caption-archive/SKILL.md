@@ -21,8 +21,10 @@ If this skill is installed as a standalone skill rather than used inside the sou
 - `assets/start-youtube-caption-archive.command` on macOS, optionally renamed to `开始抓取 YouTube 字幕.command`
 - `assets/start-youtube-caption-archive.bat` on Windows, optionally renamed to `开始抓取 YouTube 字幕.bat`
 - `assets/continue-last-channel.command` and `assets/continue-last-channel.bat` when the user wants a double-click "continue last channel" launcher
+- for polished macOS local archives, run `youtube_caption.py` once or call its launcher generation helpers so `.app` launchers are generated; prefer `.app` over `.command`
+- Windows `.exe` builds should be produced on Windows with PyInstaller; keep `.bat` as a fallback until an exe release artifact exists
 
-For non-technical users, prefer the double-click launchers above. The start launcher should only invoke `youtube_caption.py --interactive --open-after`; keep prompts and defaults inside `youtube_caption.py` so there is one source of truth.
+For non-technical macOS users, prefer `.app` launchers so Terminal does not appear. Keep `.command` only as a compatibility/debugging fallback. The start launcher should only invoke `youtube_caption.py --interactive --open-after`; keep prompts and defaults inside `youtube_caption.py` so there is one source of truth.
 
 The simplest command-line interactive run is:
 

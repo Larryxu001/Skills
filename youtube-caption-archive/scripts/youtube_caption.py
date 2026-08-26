@@ -5,6 +5,7 @@ import argparse
 import html
 import json
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -314,6 +315,20 @@ pause
         handle.write(win_content)
 
 
+def compile_jxa_app(app_dir, js_source):
+    if app_dir.exists():
+        shutil.rmtree(app_dir)
+    script_path = app_dir.parent / f".{app_dir.stem}.js"
+    script_path.write_text(js_source, encoding="utf-8")
+    try:
+        subprocess.run(["osacompile", "-l", "JavaScript", "-o", str(app_dir), str(script_path)], check=True, capture_output=True, text=True)
+    finally:
+        try:
+            script_path.unlink()
+        except OSError:
+            pass
+
+
 def write_beginner_launchers(root):
     mac_launcher = root / "开始抓取 YouTube 字幕.command"
     mac_content = '''#!/bin/zsh
@@ -343,6 +358,61 @@ pause
 '''
     with win_launcher.open("w", encoding="utf-8", newline="\r\n") as handle:
         handle.write(win_content)
+
+    start_app = root / "开始抓取 YouTube 字幕.app"
+    start_js = f'''
+ObjC.import('stdlib');
+ObjC.import('Foundation');
+
+function q(s) {{
+  return "'" + String(s).replace(/'/g, "'\\\\''") + "'";
+}}
+
+var app = Application.currentApplication();
+app.includeStandardAdditions = true;
+var appPath = ObjC.unwrap($.NSBundle.mainBundle.bundlePath);
+var rootDir = ObjC.unwrap($(appPath).stringByDeletingLastPathComponent);
+var channel = app.displayDialog("请粘贴 YouTube 博主主页链接", {{defaultAnswer: ""}}).textReturned;
+if (!channel) {{
+  app.displayDialog("没有输入频道链接，已取消。");
+}} else {{
+  var batch = app.displayDialog("每次最多处理多少条新视频？", {{defaultAnswer: "{DEFAULT_BATCH_SIZE}"}}).textReturned;
+  if (!batch) batch = "{DEFAULT_BATCH_SIZE}";
+  var scriptPath = rootDir + "/youtube_caption.py";
+  var outputDir = rootDir + "/archive";
+  var cmd = "nohup python3 " + q(scriptPath) + " --channel " + q(channel) + " --output " + q(outputDir) + " --batch-size " + q(batch) + " --open-after >/tmp/youtube-caption-archive.log 2>&1 &";
+  $.system(cmd);
+  app.displayNotification("已开始后台抓取，完成后会自动打开结果", {{withTitle: "YouTube Caption Archive"}});
+}}
+'''
+    try:
+        compile_jxa_app(start_app, start_js)
+    except Exception as exc:
+        print(f"  开始抓取 .app 生成失败，保留 .command 入口：{exc}", file=sys.stderr)
+
+    continue_app = root / "继续抓取上次频道.app"
+    continue_js = '''
+ObjC.import('stdlib');
+ObjC.import('Foundation');
+
+function q(s) {
+  return "'" + String(s).replace(/'/g, "'\\''") + "'";
+}
+
+var app = Application.currentApplication();
+app.includeStandardAdditions = true;
+var appPath = ObjC.unwrap($.NSBundle.mainBundle.bundlePath);
+var rootDir = ObjC.unwrap($(appPath).stringByDeletingLastPathComponent);
+var scriptPath = rootDir + "/youtube_caption.py";
+var outputDir = rootDir + "/archive";
+var cmd = "nohup python3 " + q(scriptPath) + " --resume-last --output " + q(outputDir) + " --open-after >/tmp/youtube-caption-archive.log 2>&1 &";
+$.system(cmd);
+app.displayNotification("已开始继续抓取上次频道，完成后会自动打开结果", {withTitle: "YouTube Caption Archive"});
+'''
+    try:
+        compile_jxa_app(continue_app, continue_js)
+    except Exception as exc:
+        print(f"  继续抓取 .app 生成失败，保留 .command 入口：{exc}", file=sys.stderr)
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -519,33 +589,26 @@ if errorlevel 1 python "%ROOT_DIR%\\youtube_caption.py" --open --output "%ROOT_D
         handle.write(win_content)
 
     app_dir = folder / f"打开 {safe_name(channel)} 字幕.app"
-    macos_dir = app_dir / "Contents" / "MacOS"
-    macos_dir.mkdir(parents=True, exist_ok=True)
-    (app_dir / "Contents" / "Info.plist").write_text(f'''<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleExecutable</key>
-  <string>open-caption-archive</string>
-  <key>CFBundleIdentifier</key>
-  <string>local.youtube-caption-archive.{safe_name(channel)}</string>
-  <key>CFBundleName</key>
-  <string>打开 {safe_name(channel)} 字幕</string>
-  <key>CFBundlePackageType</key>
-  <string>APPL</string>
-</dict>
-</plist>
-''', encoding="utf-8")
-    app_script = f'''#!/bin/zsh
-set -u
-CHANNEL_DIR="$(cd "$(dirname "$0")/../../.." && pwd)"
-ROOT_DIR="$(cd "$CHANNEL_DIR/.." && pwd)"
-cd "$ROOT_DIR" || exit 1
-nohup python3 "$ROOT_DIR/youtube_caption.py" --open --output "$ROOT_DIR" --page "{relative_url}" >/tmp/youtube-caption-archive.log 2>&1 &
+    js_source = f'''
+ObjC.import('stdlib');
+ObjC.import('Foundation');
+
+function q(s) {{
+  return "'" + String(s).replace(/'/g, "'\\\\''") + "'";
+}}
+
+var appPath = ObjC.unwrap($.NSBundle.mainBundle.bundlePath);
+var channelDir = ObjC.unwrap($(appPath).stringByDeletingLastPathComponent);
+var rootDir = ObjC.unwrap($(channelDir).stringByDeletingLastPathComponent);
+var page = {json.dumps(relative_url)};
+var scriptPath = rootDir + "/youtube_caption.py";
+var cmd = "nohup python3 " + q(scriptPath) + " --open --output " + q(rootDir) + " --page " + q(page) + " >/tmp/youtube-caption-archive.log 2>&1 &";
+$.system(cmd);
 '''
-    app_executable = macos_dir / "open-caption-archive"
-    app_executable.write_text(app_script, encoding="utf-8")
-    app_executable.chmod(0o755)
+    try:
+        compile_jxa_app(app_dir, js_source)
+    except Exception as exc:
+        print(f"  macOS app 生成失败，保留 .command 入口：{exc}", file=sys.stderr)
 
 
 def ensure_no_subtitle_pages(folder, channel, archive):
