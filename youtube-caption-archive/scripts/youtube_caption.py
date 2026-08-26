@@ -26,6 +26,7 @@ DEFAULT_DELAY_SECONDS = 2
 DEFAULT_TIMEZONE = "Asia/Shanghai"
 DEFAULT_LANGUAGES = ["zh-Hans", "zh-Hant", "zh.*", "en.*", "en"]
 LAST_TASK_FILE = ".youtube-caption-last.json"
+SERVER_STATE_FILE = ".youtube-caption-server.json"
 
 
 def run_json(args):
@@ -363,11 +364,29 @@ def open_archive(root, relative_page="index.html"):
     if not target.exists():
         raise SystemExit(f"找不到页面：{target}")
 
+    state_path = root / SERVER_STATE_FILE
+    if state_path.exists():
+        try:
+            state = json.loads(state_path.read_text(encoding="utf-8"))
+            port = int(state.get("port"))
+            existing_url = f"http://127.0.0.1:{port}/{urllib.parse.quote(page, safe='/?=&%')}"
+            urllib.request.urlopen(existing_url, timeout=1).close()
+            separator = "&" if "?" in existing_url else "?"
+            webbrowser.open(f"{existing_url}{separator}t={int(time.time())}")
+            print(f"已复用正在运行的本地服务：{existing_url}")
+            return
+        except Exception:
+            try:
+                state_path.unlink()
+            except OSError:
+                pass
+
     port = free_port()
     handler = functools.partial(QuietHandler, directory=str(root))
     with socketserver.TCPServer(("127.0.0.1", port), handler) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
+        state_path.write_text(json.dumps({"port": port, "started_at": int(time.time())}, ensure_ascii=False, indent=2), encoding="utf-8")
         url = f"http://127.0.0.1:{port}/{urllib.parse.quote(page, safe='/?=&%')}"
         separator = "&" if "?" in url else "?"
         url = f"{url}{separator}t={int(time.time())}"
@@ -379,6 +398,11 @@ def open_archive(root, relative_page="index.html"):
                 time.sleep(3600)
         except KeyboardInterrupt:
             print("\n已关闭。")
+        finally:
+            try:
+                state_path.unlink()
+            except OSError:
+                pass
 
 
 def interactive_config(args):
@@ -493,6 +517,35 @@ if errorlevel 1 python "%ROOT_DIR%\\youtube_caption.py" --open --output "%ROOT_D
 '''
     with win_launcher.open("w", encoding="utf-8", newline="\r\n") as handle:
         handle.write(win_content)
+
+    app_dir = folder / f"打开 {safe_name(channel)} 字幕.app"
+    macos_dir = app_dir / "Contents" / "MacOS"
+    macos_dir.mkdir(parents=True, exist_ok=True)
+    (app_dir / "Contents" / "Info.plist").write_text(f'''<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key>
+  <string>open-caption-archive</string>
+  <key>CFBundleIdentifier</key>
+  <string>local.youtube-caption-archive.{safe_name(channel)}</string>
+  <key>CFBundleName</key>
+  <string>打开 {safe_name(channel)} 字幕</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+</dict>
+</plist>
+''', encoding="utf-8")
+    app_script = f'''#!/bin/zsh
+set -u
+CHANNEL_DIR="$(cd "$(dirname "$0")/../../.." && pwd)"
+ROOT_DIR="$(cd "$CHANNEL_DIR/.." && pwd)"
+cd "$ROOT_DIR" || exit 1
+nohup python3 "$ROOT_DIR/youtube_caption.py" --open --output "$ROOT_DIR" --page "{relative_url}" >/tmp/youtube-caption-archive.log 2>&1 &
+'''
+    app_executable = macos_dir / "open-caption-archive"
+    app_executable.write_text(app_script, encoding="utf-8")
+    app_executable.chmod(0o755)
 
 
 def ensure_no_subtitle_pages(folder, channel, archive):

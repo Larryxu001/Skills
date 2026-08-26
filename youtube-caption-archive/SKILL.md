@@ -57,7 +57,8 @@ The tool:
 - uses human captions first, then automatic captions;
 - creates a root `index.html`, per-channel `index.html`, one HTML file per video, and `videos.csv`;
 - creates playable no-caption pages when a video has no YouTube captions;
-- uses local HTTP via `open_archive.py` because direct `file://` playback is unreliable for YouTube embeds;
+- uses local HTTP because direct `file://` playback is unreliable for YouTube embeds;
+- creates macOS `.app` launchers for viewing channel archives without opening Terminal, while keeping `.command` launchers for compatibility/debugging;
 - uses `.caption-archive.json` for incremental state, so repeated runs skip completed videos.
 
 ## Operating Defaults
@@ -87,7 +88,7 @@ Older workflows can still use:
 python3 open_archive.py --root archive --page index.html
 ```
 
-On macOS the generated `.command` launchers can be double-clicked. On Windows the generated `.bat` launchers can be double-clicked.
+On macOS prefer the generated `.app` launcher inside each channel folder; it avoids Terminal windows. Keep `.command` only for compatibility/debugging. On Windows use the generated `.bat` launcher.
 
 ## Metadata Backfill
 
