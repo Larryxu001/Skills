@@ -24,7 +24,7 @@ If this skill is installed as a standalone skill rather than used inside the sou
 - for polished macOS local archives, run `youtube_caption.py` once or call its launcher generation helpers so `.app` launchers are generated; prefer `.app` over `.command`
 - Windows `.exe` builds should be produced on Windows with PyInstaller; keep `.bat` as a fallback until an exe release artifact exists
 
-For non-technical macOS users, prefer `.app` launchers so Terminal does not appear. Keep `.command` only as a compatibility/debugging fallback. The start launcher should only invoke `youtube_caption.py --interactive --open-after`; keep prompts and defaults inside `youtube_caption.py` so there is one source of truth.
+For non-technical macOS users, prefer `.app` launchers. Start/continue apps may open Terminal to show long-running progress; channel viewing apps should avoid Terminal and open the browser directly. Keep `.command` only as a compatibility/debugging fallback. Keep prompts and defaults inside `youtube_caption.py` so there is one source of truth.
 
 The simplest command-line interactive run is:
 

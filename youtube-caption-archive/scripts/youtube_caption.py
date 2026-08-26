@@ -2,6 +2,7 @@
 """Archive YouTube channel captions into local playable HTML pages."""
 
 import argparse
+import os
 import html
 import json
 import re
@@ -32,8 +33,11 @@ SERVER_STATE_FILE = ".youtube-caption-server.json"
 
 def run_json(args):
     command = ["yt-dlp", "--quiet", "--no-warnings", *args]
+    env = os.environ.copy()
+    extra_paths = ["/opt/homebrew/bin", "/usr/local/bin"]
+    env["PATH"] = ":".join(extra_paths + [env.get("PATH", "")])
     try:
-        result = subprocess.run(command, check=True, text=True, capture_output=True)
+        result = subprocess.run(command, check=True, text=True, capture_output=True, env=env)
         return json.loads(result.stdout)
     except FileNotFoundError:
         raise SystemExit("找不到 yt-dlp。请先安装：macOS 可运行 brew install yt-dlp；Windows 可运行 winget install yt-dlp.yt-dlp")
@@ -380,9 +384,8 @@ if (!channel) {{
   if (!batch) batch = "{DEFAULT_BATCH_SIZE}";
   var scriptPath = rootDir + "/youtube_caption.py";
   var outputDir = rootDir + "/archive";
-  var cmd = "nohup python3 " + q(scriptPath) + " --channel " + q(channel) + " --output " + q(outputDir) + " --batch-size " + q(batch) + " --open-after >/tmp/youtube-caption-archive.log 2>&1 &";
-  $.system(cmd);
-  app.displayNotification("已开始后台抓取，完成后会自动打开结果", {{withTitle: "YouTube Caption Archive"}});
+  var cmd = "export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; cd " + q(rootDir) + "; python3 " + q(scriptPath) + " --channel " + q(channel) + " --output " + q(outputDir) + " --batch-size " + q(batch) + " --open-after; echo; echo 按回车关闭窗口; read";
+  Application("Terminal").doScript(cmd);
 }}
 '''
     try:
@@ -405,9 +408,8 @@ var appPath = ObjC.unwrap($.NSBundle.mainBundle.bundlePath);
 var rootDir = ObjC.unwrap($(appPath).stringByDeletingLastPathComponent);
 var scriptPath = rootDir + "/youtube_caption.py";
 var outputDir = rootDir + "/archive";
-var cmd = "nohup python3 " + q(scriptPath) + " --resume-last --output " + q(outputDir) + " --open-after >/tmp/youtube-caption-archive.log 2>&1 &";
-$.system(cmd);
-app.displayNotification("已开始继续抓取上次频道，完成后会自动打开结果", {withTitle: "YouTube Caption Archive"});
+var cmd = "export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; cd " + q(rootDir) + "; python3 " + q(scriptPath) + " --resume-last --output " + q(outputDir) + " --open-after; echo; echo 按回车关闭窗口; read";
+Application("Terminal").doScript(cmd);
 '''
     try:
         compile_jxa_app(continue_app, continue_js)
