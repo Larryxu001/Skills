@@ -6,6 +6,6 @@ cd "$ROOT_DIR" || exit 1
 python3 "$ROOT_DIR/youtube_caption.py" --interactive --output "$ROOT_DIR/archive" --open-after
 STATUS=$?
 echo
-echo "按任意键关闭窗口。"
-read -k 1
+echo "任务结束，10 秒后自动关闭窗口。"
+sleep 10
 exit "$STATUS"

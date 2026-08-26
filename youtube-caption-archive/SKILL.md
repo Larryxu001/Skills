@@ -20,7 +20,6 @@ If this skill is installed as a standalone skill rather than used inside the sou
 - `assets/channels.example.json` only for multi-channel config mode
 - `assets/start-youtube-caption-archive.command` on macOS, optionally renamed to `开始抓取 YouTube 字幕.command`
 - `assets/start-youtube-caption-archive.bat` on Windows, optionally renamed to `开始抓取 YouTube 字幕.bat`
-- `assets/continue-last-channel.command` and `assets/continue-last-channel.bat` when the user wants a double-click "continue last channel" launcher
 - for polished macOS local archives, run `youtube_caption.py` once or call its launcher generation helpers so `.app` launchers are generated; prefer `.app` over `.command`
 - Windows `.exe` builds should be produced on Windows with PyInstaller; keep `.bat` as a fallback until an exe release artifact exists
 
@@ -34,11 +33,7 @@ python3 youtube_caption.py --interactive
 
 It prompts for a channel URL, defaults to 100 videos per run, archives the channel, remembers it, then opens the just-processed channel page when run with `--open-after`.
 
-To continue the last channel:
-
-```bash
-python3 youtube_caption.py --resume-last --output archive --open-after
-```
+To continue a channel, use the same start workflow with the same channel URL. The archive state skips completed videos automatically.
 
 For direct command-line use:
 

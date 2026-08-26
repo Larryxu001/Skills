@@ -343,8 +343,8 @@ cd "$ROOT_DIR" || exit 1
 python3 "$ROOT_DIR/youtube_caption.py" --interactive --output "$ROOT_DIR/archive" --open-after
 STATUS=$?
 echo
-echo "按任意键关闭窗口。"
-read -k 1
+echo "任务结束，10 秒后自动关闭窗口。"
+sleep 10
 exit "$STATUS"
 '''
     mac_launcher.write_text(mac_content, encoding="utf-8")
@@ -358,7 +358,8 @@ cd /d "%ROOT_DIR%" || exit /b 1
 py -3 "%ROOT_DIR%\\youtube_caption.py" --interactive --output "%ROOT_DIR%\\archive" --open-after
 if errorlevel 1 python "%ROOT_DIR%\\youtube_caption.py" --interactive --output "%ROOT_DIR%\\archive" --open-after
 echo.
-pause
+echo 任务结束，10 秒后自动关闭窗口。
+timeout /t 10
 '''
     with win_launcher.open("w", encoding="utf-8", newline="\r\n") as handle:
         handle.write(win_content)
@@ -384,7 +385,7 @@ if (!channel) {{
   if (!batch) batch = "{DEFAULT_BATCH_SIZE}";
   var scriptPath = rootDir + "/youtube_caption.py";
   var outputDir = rootDir + "/archive";
-  var cmd = "export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; cd " + q(rootDir) + "; python3 " + q(scriptPath) + " --channel " + q(channel) + " --output " + q(outputDir) + " --batch-size " + q(batch) + " --open-after; echo; echo 按回车关闭窗口; read";
+  var cmd = "export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; cd " + q(rootDir) + "; python3 " + q(scriptPath) + " --channel " + q(channel) + " --output " + q(outputDir) + " --batch-size " + q(batch) + " --open-after; echo; echo 任务结束，10 秒后自动关闭窗口; sleep 10; exit";
   Application("Terminal").doScript(cmd);
 }}
 '''
@@ -393,28 +394,16 @@ if (!channel) {{
     except Exception as exc:
         print(f"  开始抓取 .app 生成失败，保留 .command 入口：{exc}", file=sys.stderr)
 
-    continue_app = root / "继续抓取上次频道.app"
-    continue_js = '''
-ObjC.import('stdlib');
-ObjC.import('Foundation');
-
-function q(s) {
-  return "'" + String(s).replace(/'/g, "'\\''") + "'";
-}
-
-var app = Application.currentApplication();
-app.includeStandardAdditions = true;
-var appPath = ObjC.unwrap($.NSBundle.mainBundle.bundlePath);
-var rootDir = ObjC.unwrap($(appPath).stringByDeletingLastPathComponent);
-var scriptPath = rootDir + "/youtube_caption.py";
-var outputDir = rootDir + "/archive";
-var cmd = "export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; cd " + q(rootDir) + "; python3 " + q(scriptPath) + " --resume-last --output " + q(outputDir) + " --open-after; echo; echo 按回车关闭窗口; read";
-Application("Terminal").doScript(cmd);
-'''
-    try:
-        compile_jxa_app(continue_app, continue_js)
-    except Exception as exc:
-        print(f"  继续抓取 .app 生成失败，保留 .command 入口：{exc}", file=sys.stderr)
+    for old_launcher in (
+        root / "继续抓取上次频道.app",
+        root / "继续抓取上次频道.command",
+        root / "继续抓取上次频道.bat",
+    ):
+        if old_launcher.exists():
+            if old_launcher.is_dir():
+                shutil.rmtree(old_launcher)
+            else:
+                old_launcher.unlink()
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
