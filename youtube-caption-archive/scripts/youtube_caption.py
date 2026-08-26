@@ -21,6 +21,12 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+DEFAULT_BATCH_SIZE = 100
+DEFAULT_DELAY_SECONDS = 2
+DEFAULT_TIMEZONE = "Asia/Shanghai"
+DEFAULT_LANGUAGES = ["zh-Hans", "zh-Hant", "zh.*", "en.*", "en"]
+LAST_TASK_FILE = ".youtube-caption-last.json"
+
 
 def run_json(args):
     command = ["yt-dlp", "--quiet", "--no-warnings", *args]
@@ -272,30 +278,6 @@ def write_root_index(root):
     (root / "index.html").write_text(page, encoding="utf-8")
 
 
-def write_root_launchers(root):
-    mac_launcher = root / "打开字幕档案.command"
-    mac_content = '''#!/bin/zsh
-set -u
-ROOT_DIR="${0:A:h}"
-
-cd "$ROOT_DIR" || exit 1
-python3 "$ROOT_DIR/open_archive.py" --root "$ROOT_DIR" --page "index.html"
-'''
-    mac_launcher.write_text(mac_content, encoding="utf-8")
-    mac_launcher.chmod(0o755)
-
-    win_launcher = root / "打开字幕档案.bat"
-    win_content = '''@echo off
-setlocal
-set "ROOT_DIR=%~dp0"
-cd /d "%ROOT_DIR%" || exit /b 1
-py -3 "%ROOT_DIR%\\open_archive.py" --root "%ROOT_DIR%" --page "index.html"
-if errorlevel 1 python "%ROOT_DIR%\\open_archive.py" --root "%ROOT_DIR%" --page "index.html"
-'''
-    with win_launcher.open("w", encoding="utf-8", newline="\r\n") as handle:
-        handle.write(win_content)
-
-
 def write_update_launcher(root):
     mac_launcher = root / "更新频道字幕.command"
     mac_content = '''#!/bin/zsh
@@ -325,6 +307,37 @@ py -3 "%ROOT_DIR%\\youtube_caption.py" --config "%ROOT_DIR%\\channels.json" --ou
 if errorlevel 1 python "%ROOT_DIR%\\youtube_caption.py" --config "%ROOT_DIR%\\channels.json" --output "%ROOT_DIR%"
 echo.
 echo 更新完成。已处理的视频会自动跳过。
+pause
+'''
+    with win_launcher.open("w", encoding="utf-8", newline="\r\n") as handle:
+        handle.write(win_content)
+
+
+def write_beginner_launchers(root):
+    mac_launcher = root / "开始抓取 YouTube 字幕.command"
+    mac_content = '''#!/bin/zsh
+set -u
+ROOT_DIR="${0:A:h}"
+
+cd "$ROOT_DIR" || exit 1
+python3 "$ROOT_DIR/youtube_caption.py" --interactive --output "$ROOT_DIR/archive" --open-after
+STATUS=$?
+echo
+echo "按任意键关闭窗口。"
+read -k 1
+exit "$STATUS"
+'''
+    mac_launcher.write_text(mac_content, encoding="utf-8")
+    mac_launcher.chmod(0o755)
+
+    win_launcher = root / "开始抓取 YouTube 字幕.bat"
+    win_content = '''@echo off
+setlocal
+set "ROOT_DIR=%~dp0"
+cd /d "%ROOT_DIR%" || exit /b 1
+py -3 "%ROOT_DIR%\\youtube_caption.py" --interactive --output "%ROOT_DIR%\\archive" --open-after
+if errorlevel 1 python "%ROOT_DIR%\\youtube_caption.py" --interactive --output "%ROOT_DIR%\\archive" --open-after
+echo.
 pause
 '''
     with win_launcher.open("w", encoding="utf-8", newline="\r\n") as handle:
@@ -371,12 +384,12 @@ def open_archive(root, relative_page="index.html"):
 def interactive_config(args):
     print("YouTube Caption Archive")
     print()
-    channel_url = input("请粘贴 YouTube 博主主页链接，例如 https://www.youtube.com/@AlanChen：").strip()
+    channel_url = input("请粘贴 YouTube 博主主页链接").strip()
     if not channel_url:
         raise SystemExit("没有输入频道链接，已取消。")
-    batch_text = input("每次最多处理多少条新视频？直接回车默认 50：").strip()
+    batch_text = input(f"每次最多处理多少条新视频？直接回车默认 {DEFAULT_BATCH_SIZE}：").strip()
     try:
-        batch_size = int(batch_text) if batch_text else 50
+        batch_size = int(batch_text) if batch_text else DEFAULT_BATCH_SIZE
     except ValueError:
         raise SystemExit("本次数量必须是数字。")
     args.channel = channel_url
@@ -384,6 +397,58 @@ def interactive_config(args):
     if args.output == ".":
         args.output = "archive"
     return args
+
+
+def load_last_task(root):
+    path = Path(root).expanduser().resolve() / LAST_TASK_FILE
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def save_last_task(root, channel_cfg, channel_name, channel_folder):
+    path = Path(root).expanduser().resolve() / LAST_TASK_FILE
+    data = {
+        "url": channel_cfg.get("url"),
+        "name": channel_name,
+        "folder": channel_folder.name,
+        "batch_size": channel_cfg.get("batch_size"),
+        "delay_seconds": channel_cfg.get("delay_seconds"),
+        "timezone": channel_cfg.get("timezone"),
+        "languages": channel_cfg.get("languages"),
+    }
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def resume_last_config(root, args):
+    last = load_last_task(root)
+    if not last or not last.get("url"):
+        raise SystemExit("没有找到上次任务。请先运行一次“开始抓取 YouTube 字幕”。")
+    channel = {
+        "url": last["url"],
+        "batch_size": args.batch_size or last.get("batch_size") or DEFAULT_BATCH_SIZE,
+        "delay_seconds": last.get("delay_seconds") or args.delay_seconds,
+        "timezone": last.get("timezone") or args.timezone,
+        "languages": last.get("languages") or DEFAULT_LANGUAGES,
+    }
+    if last.get("name"):
+        channel["name"] = last["name"]
+    return {"channels": [channel]}
+
+
+def is_rate_limit_error(exc):
+    text = str(exc).lower()
+    return "429" in text or "too many requests" in text
+
+
+def print_rate_limit_hint():
+    print()
+    print("检测到 YouTube 临时限流。已成功保存本轮已经抓到的结果。")
+    print("建议等待 30-60 分钟后再次运行；程序会自动跳过已完成视频。")
+    print("如果频繁出现限流，可以把本次数量改为 50。")
 
 
 def update_existing_page_meta(folder, channel, video_id, record):
@@ -412,7 +477,7 @@ CHANNEL_DIR="${{0:A:h}}"
 ROOT_DIR="${{CHANNEL_DIR:h}}"
 
 cd "$ROOT_DIR" || exit 1
-python3 "$ROOT_DIR/open_archive.py" --root "$ROOT_DIR" --page "{relative_url}"
+python3 "$ROOT_DIR/youtube_caption.py" --open --output "$ROOT_DIR" --page "{relative_url}"
 '''
     mac_launcher.write_text(mac_content, encoding="utf-8")
     mac_launcher.chmod(0o755)
@@ -423,8 +488,8 @@ setlocal
 set "CHANNEL_DIR=%~dp0"
 for %%I in ("%CHANNEL_DIR%..") do set "ROOT_DIR=%%~fI"
 cd /d "%ROOT_DIR%" || exit /b 1
-py -3 "%ROOT_DIR%\\open_archive.py" --root "%ROOT_DIR%" --page "{relative_url}"
-if errorlevel 1 python "%ROOT_DIR%\\open_archive.py" --root "%ROOT_DIR%" --page "{relative_url}"
+py -3 "%ROOT_DIR%\\youtube_caption.py" --open --output "%ROOT_DIR%" --page "{relative_url}"
+if errorlevel 1 python "%ROOT_DIR%\\youtube_caption.py" --open --output "%ROOT_DIR%" --page "{relative_url}"
 '''
     with win_launcher.open("w", encoding="utf-8", newline="\r\n") as handle:
         handle.write(win_content)
@@ -525,10 +590,10 @@ def process_channel(root, channel_cfg, retry_missing=False, limit=None, metadata
     archive = json.loads(archive_path.read_text("utf-8")) if archive_path.exists() else {}
     if ensure_no_subtitle_pages(folder, channel, archive):
         archive_path.write_text(json.dumps(archive, ensure_ascii=False, indent=2), encoding="utf-8")
-    languages = channel_cfg.get("languages", ["zh-Hans", "zh-Hant", "zh.*", "en.*", "en"])
+    languages = channel_cfg.get("languages", DEFAULT_LANGUAGES)
     entries = playlist.get("entries") or []
-    batch_size = limit if limit is not None else channel_cfg.get("batch_size", 50)
-    delay_seconds = max(0, float(channel_cfg.get("delay_seconds", 2)))
+    batch_size = limit if limit is not None else channel_cfg.get("batch_size", DEFAULT_BATCH_SIZE)
+    delay_seconds = max(0, float(channel_cfg.get("delay_seconds", DEFAULT_DELAY_SECONDS)))
     if metadata_limit is not None and metadata_limit > 0 and refresh_no_subtitle_metadata(folder, channel, archive, archive_path, channel_cfg.get("timezone", "Asia/Shanghai"), delay_seconds, metadata_limit):
         archive_path.write_text(json.dumps(archive, ensure_ascii=False, indent=2), encoding="utf-8")
     attempted = 0
@@ -562,6 +627,8 @@ def process_channel(root, channel_cfg, retry_missing=False, limit=None, metadata
                 archive[video_id] = {"status": "done", "title": info.get("title", video_id), "date": display_date, "published_at": publish_time, **stats, "source": source, "file": filename}
         except Exception as exc:
             print(f"  跳过（稍后可重试）：{exc}", file=sys.stderr)
+            if is_rate_limit_error(exc):
+                print_rate_limit_hint()
             if delay_seconds:
                 time.sleep(delay_seconds)
             continue
@@ -575,7 +642,7 @@ def process_channel(root, channel_cfg, retry_missing=False, limit=None, metadata
     write_index(folder, channel, records)
     write_video_list(folder, records)
     write_launcher(root, folder, channel)
-    return channel
+    return channel, folder
 
 
 def config_from_args(args):
@@ -585,7 +652,7 @@ def config_from_args(args):
             "batch_size": args.batch_size,
             "delay_seconds": args.delay_seconds,
             "timezone": args.timezone,
-            "languages": args.languages.split(",") if args.languages else ["zh-Hans", "zh-Hant", "zh.*", "en.*", "en"],
+            "languages": args.languages.split(",") if args.languages else DEFAULT_LANGUAGES,
         }
         if args.name:
             channel["name"] = args.name
@@ -599,15 +666,17 @@ def main():
     parser.add_argument("--channel", help="单个 YouTube 频道 URL；可直接传 https://www.youtube.com/@handle")
     parser.add_argument("--name", help="单频道模式下自定义本地文件夹名称")
     parser.add_argument("--output", default=".", help="输出目录")
-    parser.add_argument("--batch-size", type=int, default=50, help="单频道模式下每次最多处理多少条未归档视频")
-    parser.add_argument("--delay-seconds", type=float, default=2, help="单频道模式下每条视频之间等待秒数")
-    parser.add_argument("--timezone", default="Asia/Shanghai", help="发布时间显示时区")
+    parser.add_argument("--batch-size", type=int, default=DEFAULT_BATCH_SIZE, help="单频道模式下每次最多处理多少条未归档视频")
+    parser.add_argument("--delay-seconds", type=float, default=DEFAULT_DELAY_SECONDS, help="单频道模式下每条视频之间等待秒数")
+    parser.add_argument("--timezone", default=DEFAULT_TIMEZONE, help="发布时间显示时区")
     parser.add_argument("--languages", help='字幕语言优先级，逗号分隔，例如 "zh-Hans,zh-Hant,zh.*,en.*,en"')
     parser.add_argument("--limit", type=int, help="本次每个频道最多处理 N 条未归档视频")
     parser.add_argument("--metadata-limit", type=int, help="本次每个频道最多回填 N 条旧视频的发布时间、观看数、点赞数和评论数")
     parser.add_argument("--retry-missing", action="store_true", help="重新检查之前无字幕的视频")
     parser.add_argument("--interactive", action="store_true", help="交互式输入频道链接和本次数量")
     parser.add_argument("--open", action="store_true", help="启动本地 HTTP 服务并打开已生成档案")
+    parser.add_argument("--open-after", action="store_true", help="抓取完成后自动打开刚处理的频道页")
+    parser.add_argument("--resume-last", action="store_true", help="继续上次输入的频道")
     parser.add_argument("--page", default="index.html", help="配合 --open 使用，要打开的相对 HTML 页面")
     args = parser.parse_args()
     if args.open:
@@ -615,16 +684,25 @@ def main():
         return
     if args.interactive:
         args = interactive_config(args)
-    config = config_from_args(args)
     root = Path(args.output).expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
+    if args.resume_last:
+        config = resume_last_config(root, args)
+    else:
+        config = config_from_args(args)
+    processed = []
     for channel in config.get("channels", []):
-        process_channel(root, channel, args.retry_missing, args.limit, args.metadata_limit)
+        channel_name, folder = process_channel(root, channel, args.retry_missing, args.limit, args.metadata_limit)
+        save_last_task(root, channel, channel_name, folder)
+        processed.append((channel_name, folder))
     write_root_index(root)
-    write_root_launchers(root)
     if (root / "channels.json").exists():
         write_update_launcher(root)
+    write_beginner_launchers(Path(__file__).resolve().parent)
     print(f"完成：{root}")
+    if args.open_after and processed:
+        _, folder = processed[-1]
+        open_archive(root, urllib.parse.quote(folder.name) + "/index.html")
 
 
 if __name__ == "__main__":

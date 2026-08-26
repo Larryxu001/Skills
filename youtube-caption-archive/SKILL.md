@@ -11,7 +11,7 @@ Use this skill when the user wants to archive a YouTube channel's public video l
 
 ## Core Tool
 
-Prefer the repository's single-file Python CLI. For the minimum usable setup, `scripts/youtube_caption.py` is enough: it can archive channels, generate pages, and open the local archive over HTTP.
+Prefer the repository's single-file Python CLI. For the minimum usable setup, `scripts/youtube_caption.py` is enough: it can archive channels, generate pages, remember the last channel, and open the local archive over HTTP.
 
 If this skill is installed as a standalone skill rather than used inside the source repository, copy these bundled files into a user workspace as needed:
 
@@ -20,8 +20,9 @@ If this skill is installed as a standalone skill rather than used inside the sou
 - `assets/channels.example.json` only for multi-channel config mode
 - `assets/start-youtube-caption-archive.command` on macOS, optionally renamed to `开始抓取 YouTube 字幕.command`
 - `assets/start-youtube-caption-archive.bat` on Windows, optionally renamed to `开始抓取 YouTube 字幕.bat`
+- `assets/continue-last-channel.command` and `assets/continue-last-channel.bat` when the user wants a double-click "continue last channel" launcher
 
-For non-technical users, prefer the double-click launchers above: they prompt for a YouTube channel URL, default to a conservative batch size, archive the channel, then open the generated result automatically.
+For non-technical users, prefer the double-click launchers above. The start launcher should only invoke `youtube_caption.py --interactive --open-after`; keep prompts and defaults inside `youtube_caption.py` so there is one source of truth.
 
 The simplest command-line interactive run is:
 
@@ -29,10 +30,12 @@ The simplest command-line interactive run is:
 python3 youtube_caption.py --interactive
 ```
 
-Then open results with:
+It prompts for a channel URL, defaults to 100 videos per run, archives the channel, remembers it, then opens the just-processed channel page when run with `--open-after`.
+
+To continue the last channel:
 
 ```bash
-python3 youtube_caption.py --open --output archive
+python3 youtube_caption.py --resume-last --output archive --open-after
 ```
 
 For direct command-line use:
@@ -61,14 +64,14 @@ The tool:
 
 Use conservative defaults unless the user asks otherwise:
 
-- batch size: 50
+- batch size: 100, but suggest 50 after YouTube rate limits
 - delay: 2 seconds
 - timezone: `Asia/Shanghai` if the user is Chinese-speaking or in China context; otherwise use the user's requested timezone or local context
 - languages: `zh-Hans,zh-Hant,zh.*,en.*,en`
 
 For a quick test, run with `--limit 3`.
 
-For large channels, prefer batches of 50–100 and rerun rather than trying to process everything aggressively.
+For large channels, prefer batches of 50–100 and rerun rather than trying to process everything aggressively. If YouTube returns HTTP 429 / Too Many Requests, stop increasing volume and tell the user to wait 30–60 minutes; completed records are already saved.
 
 ## Viewing Results
 
