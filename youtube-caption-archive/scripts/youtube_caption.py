@@ -340,13 +340,24 @@ def write_beginner_launchers(root):
     mac_content = '''#!/bin/zsh
 set -u
 ROOT_DIR="${0:A:h}"
+DONE_FILE="$ROOT_DIR/.youtube-caption-terminal-done"
+WINDOW_TITLE="YouTube Caption Archive - Done"
+
+if [ -f "$DONE_FILE" ]; then
+  osascript -e 'tell application "Terminal" to close (windows whose name contains "YouTube Caption Archive")' >/dev/null 2>&1 || true
+  rm -f "$DONE_FILE"
+  exit 0
+fi
 
 cd "$ROOT_DIR" || exit 1
+rm -f "$DONE_FILE"
+printf '\\033]0;YouTube Caption Archive - Running\\007'
 python3 "$ROOT_DIR/youtube_caption.py" --interactive --output "$ROOT_DIR/archive" --open-after
 STATUS=$?
 echo
-echo "任务结束，10 秒后自动关闭窗口。"
-sleep 10
+printf '\\033]0;%s\\007' "$WINDOW_TITLE"
+touch "$DONE_FILE"
+echo "任务已结束。你可以查看上面的结果；再次双击“开始抓取 YouTube 字幕.command”会关闭这个窗口。"
 exit "$STATUS"
 '''
     mac_launcher.write_text(mac_content, encoding="utf-8")
@@ -360,8 +371,8 @@ cd /d "%ROOT_DIR%" || exit /b 1
 py -3 "%ROOT_DIR%\\youtube_caption.py" --interactive --output "%ROOT_DIR%\\archive" --open-after
 if errorlevel 1 python "%ROOT_DIR%\\youtube_caption.py" --interactive --output "%ROOT_DIR%\\archive" --open-after
 echo.
-echo 任务结束，10 秒后自动关闭窗口。
-timeout /t 10
+echo 任务已结束。请查看上面的结果。
+pause
 '''
     with win_launcher.open("w", encoding="utf-8", newline="\r\n") as handle:
         handle.write(win_content)
@@ -379,16 +390,39 @@ var app = Application.currentApplication();
 app.includeStandardAdditions = true;
 var appPath = ObjC.unwrap($.NSBundle.mainBundle.bundlePath);
 var rootDir = ObjC.unwrap($(appPath).stringByDeletingLastPathComponent);
-var channel = app.displayDialog("请粘贴 YouTube 博主主页链接", {{defaultAnswer: ""}}).textReturned;
-if (!channel) {{
-  app.displayDialog("没有输入频道链接，已取消。");
+var donePath = rootDir + "/.youtube-caption-terminal-done";
+var fm = $.NSFileManager.defaultManager;
+
+if (fm.fileExistsAtPath(donePath)) {{
+  var closed = 0;
+  try {{
+    var terminal = Application("Terminal");
+    var windows = terminal.windows();
+    for (var i = windows.length - 1; i >= 0; i--) {{
+      try {{
+        if (String(windows[i].name()).indexOf("YouTube Caption Archive") !== -1) {{
+          windows[i].close();
+          closed++;
+        }}
+      }} catch (innerError) {{}}
+    }}
+  }} catch (terminalError) {{}}
+  fm.removeItemAtPathError($(donePath), null);
+  if (closed === 0) {{
+    app.displayDialog("没有找到已完成的抓取窗口。");
+  }}
 }} else {{
-  var batch = app.displayDialog("每次最多处理多少条新视频？", {{defaultAnswer: "{DEFAULT_BATCH_SIZE}"}}).textReturned;
-  if (!batch) batch = "{DEFAULT_BATCH_SIZE}";
-  var scriptPath = rootDir + "/youtube_caption.py";
-  var outputDir = rootDir + "/archive";
-  var cmd = "export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; cd " + q(rootDir) + "; python3 " + q(scriptPath) + " --channel " + q(channel) + " --output " + q(outputDir) + " --batch-size " + q(batch) + " --open-after; echo; echo 任务结束，10 秒后自动关闭窗口; sleep 10; exit";
-  Application("Terminal").doScript(cmd);
+  var channel = app.displayDialog("请粘贴 YouTube 博主主页链接", {{defaultAnswer: ""}}).textReturned;
+  if (!channel) {{
+    app.displayDialog("没有输入频道链接，已取消。");
+  }} else {{
+    var batch = app.displayDialog("每次最多处理多少条新视频？", {{defaultAnswer: "{DEFAULT_BATCH_SIZE}"}}).textReturned;
+    if (!batch) batch = "{DEFAULT_BATCH_SIZE}";
+    var scriptPath = rootDir + "/youtube_caption.py";
+    var outputDir = rootDir + "/archive";
+    var cmd = "export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; cd " + q(rootDir) + "; rm -f .youtube-caption-terminal-done; printf '\\\\033]0;YouTube Caption Archive - Running\\\\007'; python3 " + q(scriptPath) + " --channel " + q(channel) + " --output " + q(outputDir) + " --batch-size " + q(batch) + " --open-after; status=$?; echo; printf '\\\\033]0;YouTube Caption Archive - Done\\\\007'; touch .youtube-caption-terminal-done; echo '任务已结束。你可以查看上面的结果；再次双击“开始抓取 YouTube 字幕.app”会关闭这个窗口。'; exit $status";
+    Application("Terminal").doScript(cmd);
+  }}
 }}
 '''
     try:
