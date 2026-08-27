@@ -392,25 +392,41 @@ var appPath = ObjC.unwrap($.NSBundle.mainBundle.bundlePath);
 var rootDir = ObjC.unwrap($(appPath).stringByDeletingLastPathComponent);
 var donePath = rootDir + "/.youtube-caption-terminal-done";
 var fm = $.NSFileManager.defaultManager;
+var terminalWindowClosed = 0;
 
-if (fm.fileExistsAtPath(donePath)) {{
-  var closed = 0;
+function closeFinishedCaptionWindows() {{
   try {{
     var terminal = Application("Terminal");
     var windows = terminal.windows();
     for (var i = windows.length - 1; i >= 0; i--) {{
       try {{
-        if (String(windows[i].name()).indexOf("YouTube Caption Archive") !== -1) {{
+        var title = String(windows[i].name());
+        if (title.indexOf("YouTube Caption Archive") === -1) continue;
+        var isBusy = false;
+        try {{
+          isBusy = Boolean(windows[i].selectedTab().busy());
+        }} catch (busyError) {{}}
+        if (!isBusy || title.indexOf("Done") !== -1) {{
           windows[i].close();
-          closed++;
+          terminalWindowClosed++;
         }}
       }} catch (innerError) {{}}
     }}
   }} catch (terminalError) {{}}
+}}
+
+if (fm.fileExistsAtPath(donePath)) {{
+  closeFinishedCaptionWindows();
   fm.removeItemAtPathError($(donePath), null);
-  if (closed === 0) {{
+  if (terminalWindowClosed === 0) {{
     app.displayDialog("没有找到已完成的抓取窗口。");
   }}
+}} else {{
+  closeFinishedCaptionWindows();
+}}
+
+if (terminalWindowClosed > 0) {{
+  fm.removeItemAtPathError($(donePath), null);
 }} else {{
   var channel = app.displayDialog("请粘贴 YouTube 博主主页链接", {{defaultAnswer: ""}}).textReturned;
   if (!channel) {{
@@ -420,7 +436,7 @@ if (fm.fileExistsAtPath(donePath)) {{
     if (!batch) batch = "{DEFAULT_BATCH_SIZE}";
     var scriptPath = rootDir + "/youtube_caption.py";
     var outputDir = rootDir + "/archive";
-    var cmd = "export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; cd " + q(rootDir) + "; rm -f .youtube-caption-terminal-done; printf '\\\\033]0;YouTube Caption Archive - Running\\\\007'; python3 " + q(scriptPath) + " --channel " + q(channel) + " --output " + q(outputDir) + " --batch-size " + q(batch) + " --open-after; status=$?; echo; printf '\\\\033]0;YouTube Caption Archive - Done\\\\007'; touch .youtube-caption-terminal-done; echo '任务已结束。你可以查看上面的结果；再次双击“开始抓取 YouTube 字幕.app”会关闭这个窗口。'; exit $status";
+    var cmd = "export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH; cd " + q(rootDir) + "; rm -f .youtube-caption-terminal-done; printf '\\\\033]0;YouTube Caption Archive - Running\\\\007'; python3 " + q(scriptPath) + " --channel " + q(channel) + " --output " + q(outputDir) + " --batch-size " + q(batch) + " --open-after; APP_STATUS=$?; echo; printf '\\\\033]0;YouTube Caption Archive - Done\\\\007'; touch .youtube-caption-terminal-done; echo '任务已结束。你可以查看上面的结果；再次双击“开始抓取 YouTube 字幕.app”会关闭这个窗口。'; exit $APP_STATUS";
     Application("Terminal").doScript(cmd);
   }}
 }}
@@ -500,6 +516,34 @@ def open_archive(root, relative_page="index.html"):
                 state_path.unlink()
             except OSError:
                 pass
+
+
+def open_archive_detached(root, relative_page="index.html"):
+    """Open generated archive in a background local server and return immediately."""
+    root = Path(root).expanduser().resolve()
+    page = str(relative_page).replace("\\", "/").lstrip("/")
+    target = root / urllib.parse.unquote(page.split("?", 1)[0])
+    if not target.exists():
+        raise SystemExit(f"找不到页面：{target}")
+    log_path = root / ".youtube-caption-open.log"
+    command = [
+        sys.executable,
+        str(Path(__file__).resolve()),
+        "--open",
+        "--output",
+        str(root),
+        "--page",
+        page,
+    ]
+    with log_path.open("a", encoding="utf-8") as log:
+        subprocess.Popen(
+            command,
+            stdout=log,
+            stderr=log,
+            stdin=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    print(f"正在后台打开字幕页面：{page}")
 
 
 def interactive_config(args):
@@ -811,7 +855,7 @@ def main():
     print(f"完成：{root}")
     if args.open_after and processed:
         _, folder = processed[-1]
-        open_archive(root, urllib.parse.quote(folder.name) + "/index.html")
+        open_archive_detached(root, urllib.parse.quote(folder.name) + "/index.html")
 
 
 if __name__ == "__main__":
