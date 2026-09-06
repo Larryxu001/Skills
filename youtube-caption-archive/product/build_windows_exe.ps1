@@ -61,6 +61,10 @@ if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
 $Installer = Get-ChildItem $Release -Filter "*-Setup.exe" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not $Installer) { throw "The installer was not generated." }
 $Hash = (Get-FileHash $Installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-Set-Content -Encoding ascii -Path ($Installer.FullName + ".sha256") -Value "$Hash  $($Installer.Name)"
+[System.IO.File]::WriteAllText(
+    $Installer.FullName + ".sha256",
+    "$Hash  $($Installer.Name)",
+    [System.Text.Encoding]::ASCII
+)
 Write-Host "Done: $($Installer.FullName)"
 Write-Host "SHA-256: $Hash"
