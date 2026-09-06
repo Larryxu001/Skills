@@ -1,3 +1,3 @@
 interface:
-  display_name: "YouTube Caption Archive"
-  short_description: "Archive YouTube channel captions into local playable HTML without downloading videos."
+  display_name: "YouTube Transcript"
+  short_description: "Archive YouTube captions and generate timestamped AI transcripts when needed."

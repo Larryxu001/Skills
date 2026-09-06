@@ -10,6 +10,7 @@ Each skill is stored once in its own folder and follows the open [Agent Skills s
 | --- | --- |
 | `aichainmapui` | Builds editorial research pages, knowledge maps, industry-chain explainers, and content libraries with an AIChainMap-inspired visual system. |
 | `wise-etf-ui` | Builds polished ETF and fund research interfaces with dense market data, sortable tables, comparison workflows, and responsive product navigation. |
+| `youtube-caption-archive` | Archives YouTube channels into local playable HTML and can generate timestamped AI transcripts when YouTube has no captions. |
 
 ## Install
 
