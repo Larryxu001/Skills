@@ -9,7 +9,13 @@ Each skill is stored once in its own folder and follows the open [Agent Skills s
 | Skill | Purpose |
 | --- | --- |
 | `aichainmapui` | Builds editorial research pages, knowledge maps, industry-chain explainers, and content libraries with an AIChainMap-inspired visual system. |
+| `handoff` | Saves project context and safely commits/pushes task changes to the confirmed GitHub work branch. |
+| `resume` | Verifies Git and CURRENT.md, restores context, and continues development. |
 | `wise-etf-ui` | Builds polished ETF and fund research interfaces with dense market data, sortable tables, comparison workflows, and responsive product navigation. |
+
+## Project handoff
+
+Say **handoff** before leaving a project; say **resume** in the same project on the receiving device or agent. Install both skills globally once on each device. The first handoff creates `.handoff/CURRENT.md` automatically. See [usage and installation](docs/ai-project-handoff.md).
 
 ## Install
 
