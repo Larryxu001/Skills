@@ -1,0 +1,12 @@
+# 容器：名 feishu-bridge-<slug>，restart unless-stopped，只挂自己 bridge 目录。
+# CLI 型员工（Claude Code / Codex 等）必须非 root（user: "1001:1001"）；
+# 纯桥接型（常驻智能体）root/非 root 均可，推荐非 root。
+services:
+  feishu-bridge-<slug>:
+    build: .
+    container_name: feishu-bridge-<slug>
+    restart: unless-stopped
+    environment:
+      FEISHU_DIR: /bridge
+    volumes:
+      - ./bridge:/bridge
