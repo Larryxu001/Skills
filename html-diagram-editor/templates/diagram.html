@@ -4,111 +4,157 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>交互式图表编辑器</title>
-<!-- html-diagram-editor 模板：真单文件，零外部依赖，离线可用。
+<!-- html-diagram-editor 模板 v2：真单文件，零外部依赖，离线可用。
 数据由 scripts/make_diagram.py 注入下方 DIAGRAM_DATA；也可手动替换。 -->
 <style>
-* { box-sizing: border-box; user-select: none;}
-html, body { height: 100%;}
+* { box-sizing:border-box; user-select:none; }
+html,body { height:100%; }
 body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
-background:#f8fafc; color:#0f172a; overflow:hidden; display:flex; flex-direction:column;}
-input, textarea, select { user-select:text; font:inherit;}
-button { font:inherit; cursor:pointer;}
-.hidden { display:none!important;}
+background:#f8fafc; color:#0f172a; overflow:hidden; display:flex; flex-direction:column; }
+input,textarea,select { user-select:text; font:inherit; }
+button { font:inherit; cursor:pointer; }
+.hidden { display:none!important; }
 
 header { height:56px; background:#fff; border-bottom:1px solid #e2e8f0; padding:0 16px;
 display:flex; align-items:center; justify-content:space-between; gap:8px; flex-shrink:0; z-index:40;
-box-shadow:0 1px 2px rgba(15,23,42,.05);}
-.brand { display:flex; align-items:center; gap:12px; min-width:0;}
+box-shadow:0 1px 2px rgba(15,23,42,.05); }
+.brand { display:flex; align-items:center; gap:12px; min-width:0; }
 .logo { width:32px; height:32px; border-radius:8px; background:#2563eb; color:#fff; flex-shrink:0;
-display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px;}
-.brand h1 { font-size:14px; font-weight:600; margin:0; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-#save-status { font-size:11px; color:#64748b; margin:0;}
-.toolbar { display:flex; align-items:center; gap:6px; overflow-x:auto; padding:4px 0;}
+display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; }
+.brand h1 { font-size:14px; font-weight:600; margin:0; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#save-status { font-size:11px; color:#64748b; margin:0; }
+.toolbar { display:flex; align-items:center; gap:6px; overflow-x:auto; padding:4px 0; }
 .btn { padding:6px 10px; border-radius:8px; border:1px solid transparent; background:#f1f5f9; color:#334155;
-font-size:12px; font-weight:500; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; flex-shrink:0; transition:background.15s;}
-.btn:hover { background:#e2e8f0;}
-.btn.primary { background:#2563eb; color:#fff;}.btn.primary:hover { background:#1d4ed8;}
-.btn.outline { background:#fff; border-color:#e2e8f0;}.btn.outline:hover { background:#f8fafc;}
-.btn.warn:hover { background:#fffbeb; color:#b45309;}
-.btn.active { background:#f59e0b; color:#fff;}
-.btn svg { width:14px; height:14px;}
-.sep { width:1px; height:20px; background:#e2e8f0; margin:0 2px; flex-shrink:0;}
+font-size:12px; font-weight:500; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; flex-shrink:0; }
+.btn:hover { background:#e2e8f0; }
+.btn.primary { background:#2563eb; color:#fff; } .btn.primary:hover { background:#1d4ed8; }
+.btn.outline { background:#fff; border-color:#e2e8f0; } .btn.outline:hover { background:#f8fafc; }
+.btn.warn:hover { background:#fffbeb; color:#b45309; }
+.btn.active { background:#f59e0b; color:#fff; }
+.btn svg { width:14px; height:14px; }
+.sep { width:1px; height:20px; background:#e2e8f0; margin:0 2px; flex-shrink:0; }
+.theme-picker { display:inline-flex; align-items:center; gap:5px; font-size:12px; color:#475569; white-space:nowrap; flex-shrink:0; }
+.theme-picker select { padding:5px 6px; font-size:12px; border:1px solid #e2e8f0; border-radius:8px; background:#fff; color:#334155; }
 
-.workspace { flex:1; display:flex; position:relative; overflow:hidden;}
-#canvas-viewport { flex:1; position:relative; overflow:hidden; background-color:#f8fafc;
-background-image:radial-gradient(#cbd5e1 1.25px, transparent 1.25px); background-size:24px 24px;}
-#canvas-world { position:absolute; inset:0; transform-origin:0 0;}
-#edges-layer { overflow:visible; position:absolute; top:0; left:0; width:1px; height:1px; z-index:5;}
-#nodes-layer { position:absolute; top:0; left:0;}
+.workspace { flex:1; display:flex; position:relative; overflow:hidden; }
+#canvas-viewport { flex:1; position:relative; overflow:hidden; transition:background-color .2s; }
+/* ===== 背景主题 ===== */
+#canvas-viewport.theme-dots { background-color:#f8fafc;
+background-image:radial-gradient(#cbd5e1 1.25px, transparent 1.25px); background-size:24px 24px; }
+#canvas-viewport.theme-white { background-color:#ffffff; background-image:none; }
+#canvas-viewport.theme-grid { background-color:#fdfdfd;
+background-image:linear-gradient(#e8edf3 1px,transparent 1px),linear-gradient(90deg,#e8edf3 1px,transparent 1px);
+background-size:24px 24px; }
+#canvas-viewport.theme-warm { background-color:#faf6ee;
+background-image:radial-gradient(#e3d5bd 1.25px, transparent 1.25px); background-size:24px 24px; }
+#canvas-viewport.theme-blueprint { background-color:#eaf2fb;
+background-image:linear-gradient(#c7dcf5 1px,transparent 1px),linear-gradient(90deg,#c7dcf5 1px,transparent 1px),
+linear-gradient(#a9c8ef 1px,transparent 1px),linear-gradient(90deg,#a9c8ef 1px,transparent 1px);
+background-size:24px 24px,24px 24px,120px 120px,120px 120px; }
+#canvas-viewport.theme-dark { background-color:#1e293b;
+background-image:radial-gradient(#475569 1.25px, transparent 1.25px); background-size:24px 24px; }
+#canvas-world { position:absolute; inset:0; transform-origin:0 0; }
+#edges-layer { overflow:visible; position:absolute; top:0; left:0; width:1px; height:1px; z-index:5; }
+#nodes-layer { position:absolute; top:0; left:0; }
 
 #connect-banner { position:absolute; top:12px; left:50%; transform:translateX(-50%); z-index:30;
 background:#f59e0b; color:#fff; font-size:12px; font-weight:500; padding:6px 16px; border-radius:999px;
-box-shadow:0 4px 10px rgba(15,23,42,.15); display:flex; align-items:center; gap:8px;}
-#connect-banner button { background:none; border:none; color:#fff; text-decoration:underline; font-size:12px; padding:0;}
+box-shadow:0 4px 10px rgba(15,23,42,.15); display:flex; align-items:center; gap:8px; }
+#connect-banner button { background:none; border:none; color:#fff; text-decoration:underline; font-size:12px; padding:0; }
 .zoombar { position:absolute; bottom:16px; left:16px; z-index:30; background:rgba(255,255,255,.95);
 border:1px solid #e2e8f0; border-radius:8px; box-shadow:0 1px 3px rgba(15,23,42,.08);
-display:flex; align-items:center; padding:4px; gap:4px; font-size:12px;}
-.zoombar button { width:28px; height:28px; border:none; border-radius:6px; background:none; font-weight:700; color:#475569;}
-.zoombar button:hover { background:#f1f5f9;}
-#zoom-label { width:48px; text-align:center; font-weight:500; color:#334155; font-variant-numeric:tabular-nums;}
+display:flex; align-items:center; padding:4px; gap:4px; font-size:12px; }
+.zoombar button { width:28px; height:28px; border:none; border-radius:6px; background:none; font-weight:700; color:#475569; }
+.zoombar button:hover { background:#f1f5f9; }
+#zoom-label { width:48px; text-align:center; font-weight:500; color:#334155; font-variant-numeric:tabular-nums; }
 .hintbar { position:absolute; bottom:16px; right:16px; z-index:30; background:rgba(255,255,255,.9);
 border:1px solid #e2e8f0; border-radius:8px; padding:6px 12px; font-size:11px; color:#64748b;
-display:flex; gap:12px; box-shadow:0 1px 3px rgba(15,23,42,.08);}
-@media (max-width:640px){.hintbar{display:none} aside{width:240px!important}}
+display:flex; gap:10px; box-shadow:0 1px 3px rgba(15,23,42,.08); }
+@media (max-width:760px){ .hintbar{display:none} aside{width:260px!important} }
 
 .flow-node { position:absolute; width:230px; background:#fff; border-radius:12px; overflow:hidden; z-index:10;
 box-shadow:0 4px 14px -2px rgba(15,23,42,.08),0 1px 3px rgba(15,23,42,.04);
-border:1.5px solid #e2e8f0; cursor:grab; transition:box-shadow.15s,border-color.15s;}
-.flow-node:hover { box-shadow:0 10px 24px -4px rgba(15,23,42,.12); border-color:#94a3b8;}
-.flow-node.dragging { cursor:grabbing; box-shadow:0 16px 32px -6px rgba(15,23,42,.18); z-index:30;}
-.flow-node.selected { border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.16),0 8px 20px -4px rgba(15,23,42,.1); z-index:20;}
-.flow-node.connect-source { border-color:#f59e0b; box-shadow:0 0 0 3px rgba(245,158,11,.28);}
-.connect-mode.flow-node { cursor:crosshair;}
-.node-bar { height:6px; width:100%;}
-.node-body { padding:12px;}
-.node-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:4px;}
-.node-title { font-weight:600; font-size:13px; color:#0f172a; line-height:1.35; word-break:break-word;}
-.node-id { flex-shrink:0; font-size:10px; font-weight:500; padding:2px 6px; border-radius:4px;}
-.node-desc { font-size:12px; color:#64748b; line-height:1.55; margin:0 0 8px; word-break:break-word; white-space:pre-wrap;}
-.node-foot { display:flex; align-items:center; justify-content:space-between; gap:8px;}
-.node-owner { display:inline-flex; font-size:10px; font-weight:500; padding:2px 8px; border-radius:999px;}
-.node-cat { font-size:10px; color:#cbd5e1;}
+border:1.5px solid #e2e8f0; cursor:grab; transition:box-shadow .15s,border-color .15s; }
+.flow-node:hover { box-shadow:0 10px 24px -4px rgba(15,23,42,.12); border-color:#94a3b8; }
+.flow-node.dragging { cursor:grabbing; box-shadow:0 16px 32px -6px rgba(15,23,42,.18); z-index:30; }
+.flow-node.selected { border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.16),0 8px 20px -4px rgba(15,23,42,.1); z-index:20; }
+.flow-node.connect-source { border-color:#f59e0b; box-shadow:0 0 0 3px rgba(245,158,11,.28); }
+.flow-node.drop-target { border-color:#059669; box-shadow:0 0 0 3px rgba(5,150,105,.3); }
+.connect-mode .flow-node { cursor:crosshair; }
+.node-bar { height:6px; width:100%; }
+.node-body { padding:12px; }
+.node-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:4px; }
+.node-title { font-weight:600; font-size:13px; color:#0f172a; line-height:1.35; word-break:break-word; }
+.node-id { flex-shrink:0; font-size:10px; font-weight:500; padding:2px 6px; border-radius:4px; }
+.node-desc { font-size:12px; color:#64748b; line-height:1.55; margin:0 0 8px; word-break:break-word; white-space:pre-wrap; }
+.node-note { font-size:11px; color:#94a3b8; font-style:italic; line-height:1.5; margin:0 0 8px; word-break:break-word; white-space:pre-wrap; }
+.node-link { display:block; font-size:11px; color:#2563eb; text-decoration:none; margin:0 0 8px;
+white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.node-link:hover { text-decoration:underline; }
+.node-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.node-owner { display:inline-flex; font-size:10px; font-weight:500; padding:2px 8px; border-radius:999px; }
+.node-cat { font-size:10px; color:#94a3b8; }
 
-.edge-hit-path { fill:none; stroke:transparent; stroke-width:14px; cursor:pointer;}
-.edge-path { fill:none; stroke:#94a3b8; stroke-width:2px; transition:stroke.15s; pointer-events:none;}
-.edge-group:hover.edge-path { stroke:#ef4444; stroke-width:2.5px;}
-.edge-label { font-size:11px; fill:#64748b; paint-order:stroke; stroke:#f8fafc; stroke-width:4px; pointer-events:none;}
+.edge-hit-path { fill:none; stroke:transparent; stroke-width:16px; cursor:pointer; }
+.edge-path { fill:none; pointer-events:none; }
+.edge-group:hover .edge-path { filter:brightness(1.25); }
+.edge-group.selected .edge-path { filter:drop-shadow(0 0 3px rgba(37,99,235,.65)); }
+.edge-label { font-size:11px; fill:#475569; paint-order:stroke; stroke:#f8fafc; stroke-width:4px; pointer-events:none; }
+.edge-handle { fill:#fff; stroke:#2563eb; stroke-width:2.5px; cursor:grab; }
+.edge-handle:hover { fill:#dbeafe; }
+.edge-handle.dragging { cursor:grabbing; fill:#2563eb; }
+.temp-edge { fill:none; stroke:#2563eb; stroke-width:2px; stroke-dasharray:6 4; pointer-events:none; }
 
-aside { width:320px; background:#fff; border-left:1px solid #e2e8f0; flex-shrink:0; display:flex;
-flex-direction:column; z-index:30; box-shadow:-4px 0 16px rgba(15,23,42,.05);}
-.inspector-head { padding:12px 16px; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between;}
-.inspector-head h2 { font-size:14px; font-weight:600; color:#1e293b; margin:0;}
-#inspector-node-id { font-size:11px; color:#94a3b8; font-family:ui-monospace,monospace;}
-#inspector-empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
-padding:24px; text-align:center; color:#94a3b8; font-size:12px; line-height:1.7;}
-#inspector-form { flex:1; overflow-y:auto; padding:16px;}
-.field { margin-bottom:16px;}
-.field label { display:block; font-size:12px; font-weight:500; color:#475569; margin-bottom:4px;}
-.field input,.field textarea,.field select { width:100%; padding:8px 12px; font-size:14px; background:#fff;
-border:1px solid #e2e8f0; border-radius:8px; outline:none;}
-.field textarea { resize:none;}
-.field input:focus,.field textarea:focus,.field select:focus { border-color:#3b82f6; box-shadow:0 0 0 3px rgba(59,130,246,.25);}
-.danger-zone { padding-top:12px; border-top:1px solid #f1f5f9;}
-#btn-delete-node { width:100%; padding:8px 12px; border:none; border-radius:8px; background:#fef2f2; color:#dc2626;
-font-size:12px; font-weight:500; display:flex; align-items:center; justify-content:center; gap:6px;}
-#btn-delete-node:hover { background:#fee2e2;}
-#btn-delete-node svg { width:14px; height:14px;}
+/* ===== 属性面板：默认隐藏，选中才滑出 ===== */
+aside { position:absolute; top:0; right:0; bottom:0; width:320px; background:#fff;
+border-left:1px solid #e2e8f0; display:flex; flex-direction:column; z-index:35;
+box-shadow:-8px 0 24px rgba(15,23,42,.1);
+transform:translateX(105%); transition:transform .22s ease; }
+aside.open { transform:translateX(0); }
+.inspector-head { padding:12px 16px; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.inspector-head h2 { font-size:14px; font-weight:600; color:#1e293b; margin:0; }
+#inspector-id { font-size:11px; color:#94a3b8; font-family:ui-monospace,monospace; }
+#btn-close-inspector { border:none; background:#f1f5f9; width:26px; height:26px; border-radius:7px;
+font-size:14px; line-height:1; color:#475569; flex-shrink:0; }
+#btn-close-inspector:hover { background:#e2e8f0; }
+.inspector-form { flex:1; overflow-y:auto; padding:16px; }
+.field { margin-bottom:15px; }
+.field > label { display:block; font-size:12px; font-weight:500; color:#475569; margin-bottom:4px; }
+.field input[type=text],.field textarea,.field select { width:100%; padding:8px 12px; font-size:14px; background:#fff;
+border:1px solid #e2e8f0; border-radius:8px; outline:none; }
+.field textarea { resize:vertical; }
+.field input:focus,.field textarea:focus,.field select:focus { border-color:#3b82f6; box-shadow:0 0 0 3px rgba(59,130,246,.25); }
+.field .row { display:flex; gap:8px; align-items:center; }
+.field .row > * { flex:1; }
+.check-row { display:flex; align-items:center; gap:8px; font-size:13px; color:#334155; }
+.check-row input { width:16px; height:16px; accent-color:#2563eb; }
+/* 颜色控件：RGB 选择器 + 十六进制 + 预设色板 */
+.color-row { display:flex; gap:8px; align-items:center; }
+.color-row input[type=color] { width:44px; height:36px; padding:2px; border:1px solid #e2e8f0;
+border-radius:8px; background:#fff; cursor:pointer; flex-shrink:0; }
+.color-row input[type=text] { flex:1; font-family:ui-monospace,monospace; text-transform:uppercase; }
+.color-row .mini-btn { flex-shrink:0; padding:7px 9px; font-size:11px; }
+.swatches { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.swatch { width:24px; height:24px; border-radius:7px; border:2px solid rgba(15,23,42,.12); cursor:pointer; padding:0; }
+.swatch:hover { transform:scale(1.12); }
+.swatch.active { border-color:#0f172a; box-shadow:0 0 0 2px #fff,0 0 0 4px #0f172a; }
+.field .hint { font-size:11px; color:#94a3b8; margin-top:4px; line-height:1.5; }
+.danger-zone { padding-top:12px; border-top:1px solid #f1f5f9; display:flex; flex-direction:column; gap:8px; }
+.btn-danger { width:100%; padding:8px 12px; border:none; border-radius:8px; background:#fef2f2; color:#dc2626;
+font-size:12px; font-weight:500; display:flex; align-items:center; justify-content:center; gap:6px; }
+.btn-danger:hover { background:#fee2e2; }
+.btn-block { width:100%; justify-content:center; padding:8px 12px; }
 
 #toast { pointer-events:none; position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:50;
 background:#0f172a; color:#fff; font-size:12px; padding:8px 16px; border-radius:999px;
-box-shadow:0 8px 20px rgba(15,23,42,.25); opacity:0; transition:opacity.2s;}
+box-shadow:0 8px 20px rgba(15,23,42,.25); opacity:0; transition:opacity .2s; }
 #modal-overlay { position:fixed; inset:0; background:rgba(15,23,42,.3); z-index:50;
-display:flex; align-items:center; justify-content:center; padding:16px;}
+display:flex; align-items:center; justify-content:center; padding:16px; }
 .modal { background:#fff; border-radius:12px; box-shadow:0 20px 40px rgba(15,23,42,.2);
-border:1px solid #e2e8f0; width:100%; max-width:320px; padding:20px;}
-.modal h3 { font-size:14px; font-weight:600; margin:0 0 6px;}
-.modal p { font-size:12px; color:#64748b; margin:0 0 16px; line-height:1.6;}
-.modal-actions { display:flex; justify-content:flex-end; gap:8px;}
+border:1px solid #e2e8f0; width:100%; max-width:320px; padding:20px; }
+.modal h3 { font-size:14px; font-weight:600; margin:0 0 6px; }
+.modal p { font-size:12px; color:#64748b; margin:0 0 16px; line-height:1.6; }
+.modal-actions { display:flex; justify-content:flex-end; gap:8px; }
 </style>
 </head>
 <body>
@@ -123,6 +169,15 @@ border:1px solid #e2e8f0; width:100%; max-width:320px; padding:20px;}
 <div class="toolbar">
 <button id="btn-add-node" class="btn primary"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新增节点</button>
 <button id="btn-connect-mode" class="btn" title="点击后依次点击源节点和目标节点即可连线"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>连线模式</button>
+<label class="theme-picker">主题
+<select id="theme-select" title="切换画布背景主题">
+<option value="dots">浅色点阵</option>
+<option value="white">纯白</option>
+<option value="grid">方格纸</option>
+<option value="warm">暖纸</option>
+<option value="blueprint">浅蓝蓝图</option>
+<option value="dark">深色</option>
+</select></label>
 <div class="sep"></div>
 <button id="btn-fit-view" class="btn" title="重置视角并居中显示">居中适应</button>
 <button id="btn-reset" class="btn warn">重置默认</button>
@@ -136,36 +191,73 @@ border:1px solid #e2e8f0; width:100%; max-width:320px; padding:20px;}
 </header>
 
 <div class="workspace">
-<main id="canvas-viewport">
-<div id="connect-banner" class="hidden"><span id="connect-banner-text">连线模式：请先点击</span><button id="btn-cancel-connect">取消</button></div>
+<main id="canvas-viewport" class="theme-dots">
+<div id="connect-banner" class="hidden"><span id="connect-banner-text">连线模式：请先点击源节点</span><button id="btn-cancel-connect">取消</button></div>
 <div class="zoombar">
 <button id="btn-zoom-out">-</button><span id="zoom-label">100%</span><button id="btn-zoom-in">+</button>
 </div>
-<div class="hintbar"><span>拖拽节点移动</span><span>•</span><span>双击节点编辑</span><span>•</span><span>点击连线可删除</span><span>•</span><span>滚轮缩放 / 拖拽空白平移</span></div>
+<div class="hintbar"><span>拖拽节点移动</span><span>•</span><span>点节点/连线编辑</span><span>•</span><span>拖连线端点改接</span><span>•</span><span>滚轮缩放 / 拖空白平移</span></div>
 <div id="canvas-world">
-<svg id="edges-layer">
-<defs>
-<marker id="arrow-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8"/></marker>
-<marker id="arrow-hover" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444"/></marker>
-</defs>
-</svg>
+<svg id="edges-layer"><defs></defs></svg>
 <div id="nodes-layer"></div>
 </div>
 </main>
 
-<aside>
-<div class="inspector-head"><h2>节点属性</h2><span id="inspector-node-id"></span></div>
-<div id="inspector-empty">
-<svg width="40" height="40" fill="none" stroke="#cbd5e1" stroke-width="1.5" viewBox="0 0 24 24" style="margin-bottom:12px"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 10h8M8 14h5"/></svg>
-<div>点击画布中的任意节点<br/>可编辑标题、说明、标签与分类颜色</div>
+<aside id="inspector">
+<div class="inspector-head">
+<h2 id="inspector-title">节点属性</h2>
+<span id="inspector-id"></span>
+<button id="btn-close-inspector" title="关闭（Esc）">✕</button>
 </div>
-<div id="inspector-form" class="hidden">
+
+<div id="node-form" class="inspector-form hidden">
 <div class="field"><label>节点标题</label><input id="field-title" type="text" /></div>
 <div class="field"><label>详细说明</label><textarea id="field-desc" rows="3"></textarea></div>
-<div class="field"><label>标签</label><input id="field-owner" type="text" placeholder="例如：负责人 / 阶段 / 备注" /></div>
-<div class="field"><label>分类与色条</label><select id="field-category"></select></div>
+<div class="field"><label>标签 / 负责人</label><input id="field-owner" type="text" placeholder="例如：负责人 / 阶段" /></div>
+<div class="field"><label>分类</label><select id="field-category"></select></div>
+<div class="field"><label>色条颜色（任意 RGB）</label>
+<div class="color-row">
+<input id="field-node-color" type="color" value="#2563eb" />
+<input id="field-node-color-hex" type="text" maxlength="7" placeholder="#2563EB" />
+<button id="btn-node-color-clear" class="btn outline mini-btn" title="恢复分类色">跟随分类</button>
+</div>
+<div class="swatches" id="node-swatches"></div>
+</div>
+<div class="field"><label>链接</label><input id="field-link" type="text" placeholder="https://…（有则卡片展示）" /></div>
+<div class="field"><label>备注</label><textarea id="field-note" rows="2" placeholder="补充备注（有则卡片展示）"></textarea></div>
 <div class="danger-zone">
-<button id="btn-delete-node"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>删除此节点及关联连线</button>
+<button id="btn-delete-node" class="btn-danger">删除此节点及关联连线</button>
+</div>
+</div>
+
+<div id="edge-form" class="inspector-form hidden">
+<div class="field"><label>连线标签</label><input id="field-edge-label" type="text" placeholder="例如：是 / 否 / 通过" /></div>
+<div class="field"><label>连线颜色（任意 RGB）</label>
+<div class="color-row">
+<input id="field-edge-color" type="color" value="#94a3b8" />
+<input id="field-edge-color-hex" type="text" maxlength="7" placeholder="#94A3B8" />
+</div>
+<div class="swatches" id="edge-swatches"></div>
+</div>
+<div class="field"><label>线型与粗细</label>
+<div class="row">
+<select id="field-edge-style">
+<option value="solid">实线</option>
+<option value="dashed">虚线</option>
+<option value="dotted">点线</option>
+</select>
+<select id="field-edge-width">
+<option value="1.5">细 1.5</option>
+<option value="2">标准 2</option>
+<option value="3">粗 3</option>
+<option value="4.5">特粗 4.5</option>
+</select>
+</div></div>
+<div class="field"><label class="check-row"><input id="field-edge-arrow" type="checkbox" checked />显示箭头</label>
+<div class="hint">拖拽连线两端的圆点，可改接到其他节点。</div></div>
+<div class="danger-zone">
+<button id="btn-edge-reverse" class="btn outline btn-block">⇄ 反向（交换源/目标）</button>
+<button id="btn-delete-edge" class="btn-danger">删除此连线</button>
 </div>
 </div>
 </aside>
@@ -185,10 +277,12 @@ border:1px solid #e2e8f0; width:100%; max-width:320px; padding:20px;}
 <script>
 'use strict';
 /* ===== 注入数据：make_diagram.py 替换下一行占位符 ===== */
-const DIAGRAM_DATA = /*__DIAGRAM_DATA__*/{"title":"示例图","type":"flowchart","categories":{},"nodes":[],"edges":[]};
+const DIAGRAM_DATA = /*__DIAGRAM_DATA__*/{"title":"示例图","type":"flowchart","theme":"dots","categories":{},"nodes":[],"edges":[]};
 
 const NODE_W = 230;
-/* 默认分类配色池：数据里没给 categories 时按分类名顺序分配 */
+const THEMES = { dots:'#f8fafc', white:'#ffffff', grid:'#fdfdfd', warm:'#faf6ee', blueprint:'#eaf2fb', dark:'#1e293b' };
+const PRESET_COLORS = ['#2563eb','#0d9488','#059669','#65a30d','#d97706','#ea580c','#dc2626','#db2777',
+  '#9333ea','#4f46e5','#0891b2','#475569','#94a3b8','#0f172a','#b45309','#be185d'];
 const PALETTE = [
   { bar:'#2563eb', badgeBg:'#eff6ff', badgeText:'#1d4ed8' },
   { bar:'#0d9488', badgeBg:'#f0fdfa', badgeText:'#0f766e' },
@@ -200,24 +294,21 @@ const PALETTE = [
   { bar:'#ea580c', badgeBg:'#fff7ed', badgeText:'#c2410c' }
 ];
 function buildCategories(data) {
-  const cats = {};
-  const given = data.categories || {};
+  const cats = {}, given = data.categories || {};
   Object.keys(given).forEach((k, i) => {
-    const g = given[k] || {};
-    const p = PALETTE[i % PALETTE.length];
-    cats[k] = { label: g.label || k, bar: g.bar || p.bar, badgeBg: g.badgeBg || p.badgeBg, badgeText: g.badgeText || p.badgeText };
+    const g = given[k] || {}, p = PALETTE[i % PALETTE.length];
+    cats[k] = { label:g.label || k, bar:g.bar || p.bar, badgeBg:g.badgeBg || p.badgeBg, badgeText:g.badgeText || p.badgeText };
   });
   (data.nodes || []).forEach(n => {
     const k = n.category || 'default';
     if (!cats[k]) { const p = PALETTE[Object.keys(cats).length % PALETTE.length];
-      cats[k] = { label: k === 'default' ? '默认' : k, bar: p.bar, badgeBg: p.badgeBg, badgeText: p.badgeText }; }
+      cats[k] = { label: k === 'default' ? '默认' : k, bar:p.bar, badgeBg:p.badgeBg, badgeText:p.badgeText }; }
   });
-  if (!Object.keys(cats).length) cats.default = { label:'默认', ...PALETTE[6] };
+  if (!Object.keys(cats).length) cats.default = Object.assign({ label:'默认' }, PALETTE[6]);
   return cats;
 }
 let CATEGORIES = buildCategories(DIAGRAM_DATA);
 const TITLE = DIAGRAM_DATA.title || '交互式图表';
-/* localStorage 按标题隔离，不同图不串数据 */
 function storageKey() {
   let h = 0; for (let i = 0; i < TITLE.length; i++) h = ((h << 5) - h + TITLE.charCodeAt(i)) | 0;
   return 'html_diagram_' + (h >>> 0).toString(36) + '_' + TITLE.length;
@@ -227,27 +318,30 @@ document.title = TITLE + ' - 交互式编辑器';
 document.getElementById('diagram-title').textContent = TITLE;
 document.getElementById('logo-letter').textContent = (TITLE.trim()[0] || '图');
 
-function defaultData() {
-  return JSON.parse(JSON.stringify({ nodes: DIAGRAM_DATA.nodes || [], edges: DIAGRAM_DATA.edges || [] }));
-}
-let state = { nodes: [], edges: [], selectedNodeId: null, connectMode: false, connectSourceId: null,
-              view: { x: 0, y: 0, scale: 1 } };
 const $ = id => document.getElementById(id);
 const viewport = $('canvas-viewport'), world = $('canvas-world'), nodesLayer = $('nodes-layer'),
-      edgesLayer = $('edges-layer'), zoomLabel = $('zoom-label'), saveStatus = $('save-status'),
-      connectBanner = $('connect-banner'), connectBannerText = $('connect-banner-text'),
-      inspectorEmpty = $('inspector-empty'), inspectorForm = $('inspector-form'),
-      inspectorNodeId = $('inspector-node-id'), fieldTitle = $('field-title'),
-      fieldDesc = $('field-desc'), fieldOwner = $('field-owner'), fieldCategory = $('field-category');
+  edgesLayer = $('edges-layer'), zoomLabel = $('zoom-label'), saveStatus = $('save-status'),
+  connectBanner = $('connect-banner'), connectBannerText = $('connect-banner-text'),
+  inspector = $('inspector'), inspectorTitle = $('inspector-title'), inspectorId = $('inspector-id'),
+  nodeForm = $('node-form'), edgeForm = $('edge-form'), themeSelect = $('theme-select');
+const F = { title:$('field-title'), desc:$('field-desc'), owner:$('field-owner'), category:$('field-category'),
+  nodeColor:$('field-node-color'), nodeColorHex:$('field-node-color-hex'),
+  link:$('field-link'), note:$('field-note'),
+  edgeLabel:$('field-edge-label'), edgeColor:$('field-edge-color'), edgeColorHex:$('field-edge-color-hex'),
+  edgeStyle:$('field-edge-style'), edgeWidth:$('field-edge-width'), edgeArrow:$('field-edge-arrow') };
 
-function refreshCategoryOptions() {
-  fieldCategory.innerHTML = '';
-  Object.entries(CATEGORIES).forEach(([k, c]) => {
-    const o = document.createElement('option'); o.value = k; o.textContent = c.label; fieldCategory.appendChild(o);
-  });
+function defaultData() {
+  return JSON.parse(JSON.stringify({ nodes:DIAGRAM_DATA.nodes || [], edges:DIAGRAM_DATA.edges || [],
+    theme: DIAGRAM_DATA.theme || 'dots' }));
 }
-function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c =>
+let state = { nodes:[], edges:[], theme:'dots', selectedNodeId:null, selectedEdgeId:null,
+  connectMode:false, connectSourceId:null, view:{ x:0, y:0, scale:1 } };
+
+function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
   ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+function validHex(s) { return /^#[0-9a-fA-F]{6}$/.test(String(s || '').trim()); }
+function normHex(s) { s = String(s || '').trim(); if (/^[0-9a-fA-F]{6}$/.test(s)) s = '#' + s;
+  return validHex(s) ? s.toLowerCase() : null; }
 let toastTimer = null;
 function showToast(msg) { const el = $('toast'); el.textContent = msg; el.style.opacity = '1';
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.style.opacity = '0', 2200); }
@@ -261,88 +355,164 @@ function loadData() {
   try { const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) { const p = JSON.parse(raw);
       if (Array.isArray(p.nodes) && Array.isArray(p.edges)) {
-        state.nodes = p.nodes; state.edges = p.edges;
-        if (p.categories) CATEGORIES = buildCategories({ categories: p.categories, nodes: p.nodes });
+        state.nodes = p.nodes; state.edges = p.edges; state.theme = p.theme || 'dots';
+        if (p.categories) CATEGORIES = buildCategories({ categories:p.categories, nodes:p.nodes });
         return; } }
   } catch (e) { console.warn('读取本地缓存失败，使用注入数据', e); }
-  const d = defaultData(); state.nodes = d.nodes; state.edges = d.edges;
+  const d = defaultData(); state.nodes = d.nodes; state.edges = d.edges; state.theme = d.theme;
 }
 function saveData() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(
-      { nodes: state.nodes, edges: state.edges, categories: CATEGORIES }));
-    saveStatus.textContent = '已自动保存 (' + new Date().toLocaleTimeString('zh-CN', { hour12: false }) + ')';
+      { nodes:state.nodes, edges:state.edges, categories:CATEGORIES, theme:state.theme }));
+    saveStatus.textContent = '已自动保存 (' + new Date().toLocaleTimeString('zh-CN', { hour12:false }) + ')';
   } catch (e) { saveStatus.textContent = '本地保存失败'; }
 }
+function applyTheme() {
+  if (!THEMES[state.theme]) state.theme = 'dots';
+  viewport.className = 'theme-' + state.theme;
+  themeSelect.value = state.theme;
+}
+themeSelect.addEventListener('change', () => { state.theme = themeSelect.value; applyTheme(); saveData(); });
 function applyViewTransform() {
-  world.style.transform = `translate(${state.view.x}px,${state.view.y}px) scale(${state.view.scale})`;
+  world.style.transform = 'translate(' + state.view.x + 'px,' + state.view.y + 'px) scale(' + state.view.scale + ')';
   zoomLabel.textContent = Math.round(state.view.scale * 100) + '%';
 }
+function refreshCategoryOptions() {
+  F.category.innerHTML = '';
+  Object.entries(CATEGORIES).forEach(([k, c]) => {
+    const o = document.createElement('option'); o.value = k; o.textContent = c.label; F.category.appendChild(o);
+  });
+}
 function nodeH(n) { const el = document.getElementById('node-' + n.id); return el ? el.offsetHeight : 100; }
+function catOf(n) { return CATEGORIES[n.category] || Object.values(CATEGORIES)[0]; }
+function nodeColor(n) { return normHex(n.color) || catOf(n).bar; }
+function edgeColor(e) { return normHex(e.color) || '#94a3b8'; }
+function edgeDash(e) { return e.style === 'dashed' ? '8 5' : e.style === 'dotted' ? '2 5' : ''; }
+
 /* 智能锚点：目标在右→右出左入；在下且横向重叠→下出上入；反之镜像 */
 function edgeGeometry(f, t) {
   const fh = nodeH(f), th = nodeH(t);
-  const fc = { x: f.x + NODE_W / 2, y: f.y + fh / 2 }, tc = { x: t.x + NODE_W / 2, y: t.y + th / 2 };
+  const fc = { x:f.x + NODE_W / 2, y:f.y + fh / 2 }, tc = { x:t.x + NODE_W / 2, y:t.y + th / 2 };
   const dx = tc.x - fc.x, dy = tc.y - fc.y;
   let p1, p2, vertical = false;
   if (Math.abs(dy) > Math.abs(dx) * 0.9 && Math.abs(dx) < NODE_W) {
     vertical = true;
-    if (dy >= 0) { p1 = { x: fc.x, y: f.y + fh }; p2 = { x: tc.x, y: t.y }; }
-    else { p1 = { x: fc.x, y: f.y }; p2 = { x: tc.x, y: t.y + th }; }
-  } else if (dx >= 0) { p1 = { x: f.x + NODE_W, y: fc.y }; p2 = { x: t.x, y: tc.y }; }
-  else { p1 = { x: f.x, y: fc.y }; p2 = { x: t.x + NODE_W, y: tc.y }; }
+    if (dy >= 0) { p1 = { x:fc.x, y:f.y + fh }; p2 = { x:tc.x, y:t.y }; }
+    else { p1 = { x:fc.x, y:f.y }; p2 = { x:tc.x, y:t.y + th }; }
+  } else if (dx >= 0) { p1 = { x:f.x + NODE_W, y:fc.y }; p2 = { x:t.x, y:tc.y }; }
+  else { p1 = { x:f.x, y:fc.y }; p2 = { x:t.x + NODE_W, y:tc.y }; }
   let d;
   if (vertical) { const k = Math.max(Math.abs(p2.y - p1.y) * 0.5, 40), s = p2.y >= p1.y ? 1 : -1;
-    d = `M ${p1.x} ${p1.y} C ${p1.x} ${p1.y + k * s}, ${p2.x} ${p2.y - k * s}, ${p2.x} ${p2.y}`;
+    d = 'M ' + p1.x + ' ' + p1.y + ' C ' + p1.x + ' ' + (p1.y + k * s) + ', ' + p2.x + ' ' + (p2.y - k * s) + ', ' + p2.x + ' ' + p2.y;
   } else { const k = Math.max(Math.abs(p2.x - p1.x) * 0.5, 56), s = p2.x >= p1.x ? 1 : -1;
-    d = `M ${p1.x} ${p1.y} C ${p1.x + k * s} ${p1.y}, ${p2.x - k * s} ${p2.y}, ${p2.x} ${p2.y}`; }
-  return { d, mid: { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 } };
+    d = 'M ' + p1.x + ' ' + p1.y + ' C ' + (p1.x + k * s) + ' ' + p1.y + ', ' + (p2.x - k * s) + ' ' + p2.y + ', ' + p2.x + ' ' + p2.y; }
+  return { d:d, p1:p1, p2:p2, mid:{ x:(p1.x + p2.x) / 2, y:(p1.y + p2.y) / 2 } };
 }
+const SVGNS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs) { const el = document.createElementNS(SVGNS, tag);
+  Object.entries(attrs || {}).forEach(([k, v]) => el.setAttribute(k, v)); return el; }
+
 function renderEdges() {
-  const defs = edgesLayer.querySelector('defs');
-  edgesLayer.innerHTML = ''; edgesLayer.appendChild(defs);
+  edgesLayer.innerHTML = '';
+  const defs = svgEl('defs');
+  edgesLayer.appendChild(defs);
   const map = new Map(state.nodes.map(n => [String(n.id), n]));
   state.edges.forEach(edge => {
     const f = map.get(String(edge.from)), t = map.get(String(edge.to));
     if (!f || !t) return;
-    const { d, mid } = edgeGeometry(f, t);
-    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    g.setAttribute('class', 'edge-group');
-    const hit = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    hit.setAttribute('d', d); hit.setAttribute('class', 'edge-hit-path');
-    hit.innerHTML = '<title>点击删除此连线</title>';
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', d); path.setAttribute('class', 'edge-path');
-    path.setAttribute('marker-end', 'url(#arrow-default)');
-    g.addEventListener('mouseenter', () => path.setAttribute('marker-end', 'url(#arrow-hover)'));
-    g.addEventListener('mouseleave', () => path.setAttribute('marker-end', 'url(#arrow-default)'));
-    hit.addEventListener('click', ev => { ev.stopPropagation();
-      showConfirm('删除连线', '确定要删除这条连线吗？', () => {
-        state.edges = state.edges.filter(e => e.id !== edge.id);
-        saveData(); renderEdges(); showToast('已删除连线'); }); });
+    const geo = edgeGeometry(f, t), color = edgeColor(edge);
+    const markerId = 'arrow-' + String(edge.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const marker = svgEl('marker', { id:markerId, viewBox:'0 0 10 10', refX:'9', refY:'5',
+      markerWidth:'7', markerHeight:'7', orient:'auto-start-reverse' });
+    marker.appendChild(svgEl('path', { d:'M 0 1 L 10 5 L 0 9 z', fill:color }));
+    defs.appendChild(marker);
+    const g = svgEl('g', { 'class':'edge-group' + (state.selectedEdgeId === edge.id ? ' selected' : '') });
+    const hit = svgEl('path', { d:geo.d, 'class':'edge-hit-path' });
+    hit.innerHTML = '<title>点击编辑此连线</title>';
+    const path = svgEl('path', { d:geo.d, 'class':'edge-path', stroke:color,
+      'stroke-width': edge.width || 2, 'stroke-linecap':'round' });
+    const dash = edgeDash(edge); if (dash) path.setAttribute('stroke-dasharray', dash);
+    if (edge.arrow !== false) path.setAttribute('marker-end', 'url(#' + markerId + ')');
+    hit.addEventListener('mousedown', ev => ev.stopPropagation());
+    hit.addEventListener('click', ev => { ev.stopPropagation(); selectEdge(edge.id); });
     g.appendChild(hit); g.appendChild(path);
-    if (edge.label) { const tx = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      tx.setAttribute('x', mid.x); tx.setAttribute('y', mid.y - 6);
-      tx.setAttribute('text-anchor', 'middle'); tx.setAttribute('class', 'edge-label');
+    if (edge.label) { const tx = svgEl('text', { x:geo.mid.x, y:geo.mid.y - 6,
+        'text-anchor':'middle', 'class':'edge-label' });
       tx.textContent = edge.label; g.appendChild(tx); }
+    /* 选中时两端出现拖拽手柄，可改接 */
+    if (state.selectedEdgeId === edge.id) {
+      [['from', geo.p1], ['to', geo.p2]].forEach(([end, p]) => {
+        const h = svgEl('circle', { cx:p.x, cy:p.y, r:8, 'class':'edge-handle' });
+        h.innerHTML = '<title>拖到其他节点改接</title>';
+        h.addEventListener('mousedown', ev => startEndpointDrag(ev, edge, end, h));
+        g.appendChild(h);
+      });
+    }
     edgesLayer.appendChild(g);
   });
 }
+/* 拖拽连线端点改接：跟随画临时线，松开落在节点上则改接 */
+function startEndpointDrag(ev, edge, end, handle) {
+  ev.preventDefault(); ev.stopPropagation();
+  handle.classList.add('dragging');
+  const map = new Map(state.nodes.map(n => [String(n.id), n]));
+  const anchorNode = map.get(String(end === 'from' ? edge.to : edge.from));
+  const temp = svgEl('path', { 'class':'temp-edge' });
+  edgesLayer.appendChild(temp);
+  let hoverId = null;
+  const toWorld = e => { const r = viewport.getBoundingClientRect();
+    return { x:(e.clientX - r.left - state.view.x) / state.view.scale,
+             y:(e.clientY - r.top - state.view.y) / state.view.scale }; };
+  const onMove = e => {
+    const p = toWorld(e);
+    if (anchorNode) { const ah = nodeH(anchorNode);
+      const a = { x:anchorNode.x + NODE_W / 2, y:anchorNode.y + ah / 2 };
+      temp.setAttribute('d', 'M ' + a.x + ' ' + a.y + ' L ' + p.x + ' ' + p.y); }
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const nodeEl = el && el.closest ? el.closest('.flow-node') : null;
+    hoverId = nodeEl ? nodeEl.id.replace(/^node-/, '') : null;
+    document.querySelectorAll('.flow-node').forEach(n =>
+      n.classList.toggle('drop-target', n.id === 'node-' + hoverId));
+  };
+  const onUp = () => {
+    window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp);
+    temp.remove();
+    document.querySelectorAll('.flow-node.drop-target').forEach(n => n.classList.remove('drop-target'));
+    if (hoverId && String(hoverId) !== String(edge[end])) {
+      const other = end === 'from' ? edge.to : edge.from;
+      if (String(hoverId) === String(other)) { showToast('不能连到自己'); renderEdges(); return; }
+      edge[end] = hoverId; saveData(); fillEdgeForm(edge);
+      showToast('连线已改接：#' + edge.from + ' → #' + edge.to);
+    }
+    renderEdges();
+  };
+  window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
+}
+</script>
+
+<script>
+'use strict';
 function renderNodes() {
   nodesLayer.innerHTML = '';
   state.nodes.forEach(node => {
-    const cat = CATEGORIES[node.category] || Object.values(CATEGORIES)[0];
+    const cat = catOf(node), bar = nodeColor(node);
     const el = document.createElement('div');
     el.id = 'node-' + node.id; el.className = 'flow-node';
-    if (state.selectedNodeId === node.id) el.classList.add('selected');
-    if (state.connectSourceId === node.id) el.classList.add('connect-source');
+    if (String(state.selectedNodeId) === String(node.id)) el.classList.add('selected');
+    if (String(state.connectSourceId) === String(node.id)) el.classList.add('connect-source');
     el.style.left = node.x + 'px'; el.style.top = node.y + 'px';
-    el.innerHTML =
-      `<div class="node-bar" style="background:${cat.bar}"></div><div class="node-body">` +
-      `<div class="node-head"><div class="node-title">${escapeHtml(node.title || '未命名节点')}</div>` +
-      `<span class="node-id" style="background:${cat.badgeBg};color:${cat.badgeText}">#${escapeHtml(node.id)}</span></div>` +
-      (node.desc ? `<p class="node-desc">${escapeHtml(node.desc)}</p>` : '') +
-      `<div class="node-foot"><span class="node-owner" style="background:${cat.badgeBg};color:${cat.badgeText}">${escapeHtml(node.owner || cat.label)}</span>` +
-      `<span class="node-cat">${escapeHtml(cat.label)}</span></div></div>`;
+    let html = '<div class="node-bar" style="background:' + bar + '"></div><div class="node-body">' +
+      '<div class="node-head"><div class="node-title">' + escapeHtml(node.title || '未命名节点') + '</div>' +
+      '<span class="node-id" style="background:' + cat.badgeBg + ';color:' + cat.badgeText + '">#' + escapeHtml(node.id) + '</span></div>';
+    if (node.desc) html += '<p class="node-desc">' + escapeHtml(node.desc) + '</p>';
+    if (node.note) html += '<p class="node-note">' + escapeHtml(node.note) + '</p>';
+    if (node.link) html += '<a class="node-link" href="' + escapeHtml(node.link) + '" target="_blank" rel="noopener">🔗 ' + escapeHtml(node.link) + '</a>';
+    html += '<div class="node-foot"><span class="node-owner" style="background:' + cat.badgeBg + ';color:' + cat.badgeText + '">' +
+      escapeHtml(node.owner || cat.label) + '</span>' +
+      '<span class="node-cat">' + escapeHtml(cat.label) + '</span></div></div>';
+    el.innerHTML = html;
+    const linkEl = el.querySelector('.node-link');
+    if (linkEl) linkEl.addEventListener('mousedown', ev => ev.stopPropagation());
     el.addEventListener('mousedown', ev => {
       if (ev.button !== 0) return; ev.stopPropagation();
       if (state.connectMode) { handleConnectClick(node.id); return; }
@@ -359,172 +529,289 @@ function renderNodes() {
       window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
     });
     el.addEventListener('dblclick', ev => { ev.stopPropagation();
-      if (state.connectMode) return; selectNode(node.id); fieldTitle.focus(); fieldTitle.select(); });
+      if (state.connectMode) return; selectNode(node.id); F.title.focus(); F.title.select(); });
     nodesLayer.appendChild(el);
   });
   requestAnimationFrame(renderEdges);
 }
+/* ===== 属性面板开关 ===== */
+function openInspector(kind) {
+  inspector.classList.add('open');
+  nodeForm.classList.toggle('hidden', kind !== 'node');
+  edgeForm.classList.toggle('hidden', kind !== 'edge');
+  inspectorTitle.textContent = kind === 'node' ? '节点属性' : '连线属性';
+}
+function closeInspector() {
+  inspector.classList.remove('open');
+  state.selectedNodeId = null; state.selectedEdgeId = null;
+  document.querySelectorAll('.flow-node.selected').forEach(el => el.classList.remove('selected'));
+  renderEdges();
+}
+$('btn-close-inspector').addEventListener('click', closeInspector);
+window.addEventListener('keydown', ev => { if (ev.key === 'Escape') { closeInspector(); setConnectMode(false); } });
+
 function selectNode(id) {
-  state.selectedNodeId = id;
+  state.selectedNodeId = id; state.selectedEdgeId = null;
   document.querySelectorAll('.flow-node').forEach(el =>
     el.classList.toggle('selected', el.id === 'node-' + id));
-  const node = state.nodes.find(n => n.id === id);
-  if (!node) { inspectorEmpty.classList.remove('hidden'); inspectorForm.classList.add('hidden');
-    inspectorNodeId.textContent = ''; return; }
-  inspectorEmpty.classList.add('hidden'); inspectorForm.classList.remove('hidden');
-  inspectorNodeId.textContent = 'ID: ' + node.id;
-  fieldTitle.value = node.title || ''; fieldDesc.value = node.desc || '';
-  fieldOwner.value = node.owner || ''; fieldCategory.value = node.category || Object.keys(CATEGORIES)[0];
+  const node = state.nodes.find(n => String(n.id) === String(id));
+  if (!node) { closeInspector(); return; }
+  openInspector('node');
+  inspectorId.textContent = 'ID: ' + node.id;
+  F.title.value = node.title || ''; F.desc.value = node.desc || '';
+  F.owner.value = node.owner || ''; F.category.value = node.category || Object.keys(CATEGORIES)[0];
+  F.link.value = node.link || ''; F.note.value = node.note || '';
+  setColorControls('node', nodeColor(node));
+  renderEdges();
 }
-function updateSelected(patch) { const n = state.nodes.find(x => x.id === state.selectedNodeId);
-  if (!n) return; Object.assign(n, patch); saveData(); renderNodes(); }
-fieldTitle.addEventListener('input', () => updateSelected({ title: fieldTitle.value }));
-fieldDesc.addEventListener('input', () => updateSelected({ desc: fieldDesc.value }));
-fieldOwner.addEventListener('input', () => updateSelected({ owner: fieldOwner.value }));
-fieldCategory.addEventListener('change', () => updateSelected({ category: fieldCategory.value }));
+function selectEdge(id) {
+  state.selectedEdgeId = id; state.selectedNodeId = null;
+  document.querySelectorAll('.flow-node.selected').forEach(el => el.classList.remove('selected'));
+  const edge = state.edges.find(e => e.id === id);
+  if (!edge) { closeInspector(); return; }
+  openInspector('edge');
+  fillEdgeForm(edge);
+  renderEdges();
+}
+function fillEdgeForm(edge) {
+  inspectorId.textContent = '#' + edge.from + ' → #' + edge.to;
+  F.edgeLabel.value = edge.label || '';
+  F.edgeStyle.value = edge.style || 'solid';
+  F.edgeWidth.value = String(edge.width || 2);
+  F.edgeArrow.checked = edge.arrow !== false;
+  setColorControls('edge', edgeColor(edge));
+}
+/* ===== 颜色控件（选择器+十六进制+色板同步） ===== */
+function buildSwatches(containerId, kind) {
+  const box = $(containerId); box.innerHTML = '';
+  PRESET_COLORS.forEach(c => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'swatch'; b.style.background = c; b.title = c; b.dataset.color = c;
+    b.addEventListener('click', () => applyColor(kind, c));
+    box.appendChild(b);
+  });
+}
+function setColorControls(kind, color) {
+  const picker = kind === 'node' ? F.nodeColor : F.edgeColor;
+  const hex = kind === 'node' ? F.nodeColorHex : F.edgeColorHex;
+  picker.value = color; hex.value = color.toUpperCase();
+  $(kind + '-swatches').querySelectorAll('.swatch').forEach(s =>
+    s.classList.toggle('active', s.dataset.color === color));
+}
+function applyColor(kind, color) {
+  const c = normHex(color); if (!c) return;
+  setColorControls(kind, c);
+  if (kind === 'node') updateSelectedNode({ color:c });
+  else updateSelectedEdge({ color:c });
+}
+function wireColor(kind, picker, hex) {
+  picker.addEventListener('input', () => applyColor(kind, picker.value));
+  hex.addEventListener('input', () => { const c = normHex(hex.value); if (c) applyColor(kind, c); });
+  hex.addEventListener('change', () => { const c = normHex(hex.value);
+    if (!c) { showToast('颜色格式应为 #RRGGBB');
+      if (kind === 'node') { const n = state.nodes.find(x => String(x.id) === String(state.selectedNodeId));
+        if (n) setColorControls('node', nodeColor(n)); }
+      else { const e = state.edges.find(x => x.id === state.selectedEdgeId);
+        if (e) setColorControls('edge', edgeColor(e)); } } });
+}
+buildSwatches('node-swatches', 'node'); buildSwatches('edge-swatches', 'edge');
+wireColor('node', F.nodeColor, F.nodeColorHex);
+wireColor('edge', F.edgeColor, F.edgeColorHex);
+$('btn-node-color-clear').addEventListener('click', () => {
+  const n = state.nodes.find(x => String(x.id) === String(state.selectedNodeId));
+  if (!n) return; delete n.color; saveData(); renderNodes(); setColorControls('node', nodeColor(n));
+  showToast('色条已跟随分类色');
+});
+/* ===== 节点字段编辑：即时反映卡片 ===== */
+function updateSelectedNode(patch) {
+  const n = state.nodes.find(x => String(x.id) === String(state.selectedNodeId));
+  if (!n) return; Object.assign(n, patch); saveData(); renderNodes();
+}
+F.title.addEventListener('input', () => updateSelectedNode({ title:F.title.value }));
+F.desc.addEventListener('input', () => updateSelectedNode({ desc:F.desc.value }));
+F.owner.addEventListener('input', () => updateSelectedNode({ owner:F.owner.value }));
+F.category.addEventListener('change', () => { updateSelectedNode({ category:F.category.value });
+  const n = state.nodes.find(x => String(x.id) === String(state.selectedNodeId));
+  if (n && !n.color) setColorControls('node', nodeColor(n)); });
+F.link.addEventListener('input', () => updateSelectedNode({ link:F.link.value.trim() }));
+F.note.addEventListener('input', () => updateSelectedNode({ note:F.note.value }));
 $('btn-delete-node').addEventListener('click', () => {
-  if (!state.selectedNodeId) return; const id = state.selectedNodeId;
-  showConfirm('删除节点', `确定要删除节点 #${id} 及其所有关联连线吗？`, () => {
-    state.nodes = state.nodes.filter(n => n.id !== id);
-    state.edges = state.edges.filter(e => e.from !== id && e.to !== id);
-    selectNode(null); saveData(); renderNodes(); showToast('节点已删除'); });
+  if (state.selectedNodeId == null) return; const id = state.selectedNodeId;
+  showConfirm('删除节点', '确定要删除节点 #' + id + ' 及其所有关联连线吗？', () => {
+    state.nodes = state.nodes.filter(n => String(n.id) !== String(id));
+    state.edges = state.edges.filter(e => String(e.from) !== String(id) && String(e.to) !== String(id));
+    closeInspector(); saveData(); renderNodes(); showToast('节点已删除'); });
+});
+/* ===== 连线字段编辑 ===== */
+function updateSelectedEdge(patch) {
+  const e = state.edges.find(x => x.id === state.selectedEdgeId);
+  if (!e) return; Object.assign(e, patch); saveData(); renderEdges();
+}
+F.edgeLabel.addEventListener('input', () => updateSelectedEdge({ label:F.edgeLabel.value }));
+F.edgeStyle.addEventListener('change', () => updateSelectedEdge({ style:F.edgeStyle.value }));
+F.edgeWidth.addEventListener('change', () => updateSelectedEdge({ width:parseFloat(F.edgeWidth.value) }));
+F.edgeArrow.addEventListener('change', () => updateSelectedEdge({ arrow:F.edgeArrow.checked }));
+$('btn-edge-reverse').addEventListener('click', () => {
+  const e = state.edges.find(x => x.id === state.selectedEdgeId); if (!e) return;
+  const tmp = e.from; e.from = e.to; e.to = tmp;
+  saveData(); fillEdgeForm(e); renderEdges(); showToast('连线已反向');
+});
+$('btn-delete-edge').addEventListener('click', () => {
+  const e = state.edges.find(x => x.id === state.selectedEdgeId); if (!e) return;
+  showConfirm('删除连线', '确定要删除连线 #' + e.from + ' → #' + e.to + ' 吗？', () => {
+    state.edges = state.edges.filter(x => x.id !== e.id);
+    closeInspector(); saveData(); renderEdges(); showToast('已删除连线'); });
 });
 </script>
+
 <script>
 'use strict';
 function setConnectMode(on) {
-state.connectMode = on; state.connectSourceId = null;
-viewport.classList.toggle('connect-mode', on);
-connectBanner.classList.toggle('hidden',!on);
-$('btn-connect-mode').classList.toggle('active', on);
-connectBannerText.textContent = '连线模式：请先点击';
-renderNodes();
+  state.connectMode = on; state.connectSourceId = null;
+  viewport.classList.toggle('connect-mode', on);
+  connectBanner.classList.toggle('hidden', !on);
+  $('btn-connect-mode').classList.toggle('active', on);
+  connectBannerText.textContent = '连线模式：请先点击源节点';
+  renderNodes();
 }
 function handleConnectClick(id) {
-if (!state.connectSourceId) { state.connectSourceId = id;
-connectBannerText.textContent = `已选源节点 #${id}，请点击`; renderNodes(); return;}
-if (state.connectSourceId === id) { state.connectSourceId = null;
-connectBannerText.textContent = '连线模式：请先点击'; renderNodes(); return;}
-if (state.edges.some(e => e.from === state.connectSourceId && e.to === id)) showToast('这两个节点之间已存在连线');
-else { state.edges.push({ id: `e${state.connectSourceId}-${id}-${Date.now()}`, from: state.connectSourceId, to: id});
-saveData(); showToast(`已新增连线 #${state.connectSourceId} → #${id}`);}
-state.connectSourceId = null;
-connectBannerText.textContent = '连线模式：继续选择或点击取消'; renderNodes();
+  if (state.connectSourceId == null) { state.connectSourceId = id;
+    connectBannerText.textContent = '已选源节点 #' + id + '，请点击目标节点'; renderNodes(); return; }
+  if (String(state.connectSourceId) === String(id)) { state.connectSourceId = null;
+    connectBannerText.textContent = '连线模式：请先点击源节点'; renderNodes(); return; }
+  if (state.edges.some(e => String(e.from) === String(state.connectSourceId) && String(e.to) === String(id)))
+    showToast('这两个节点之间已存在连线');
+  else { state.edges.push({ id:'e' + state.connectSourceId + '-' + id + '-' + Date.now(),
+      from:state.connectSourceId, to:id });
+    saveData(); showToast('已新增连线 #' + state.connectSourceId + ' → #' + id); }
+  state.connectSourceId = null;
+  connectBannerText.textContent = '连线模式：继续选择源节点，或点击取消';
+  renderNodes();
 }
 $('btn-connect-mode').addEventListener('click', () => setConnectMode(!state.connectMode));
 $('btn-cancel-connect').addEventListener('click', () => setConnectMode(false));
 $('btn-add-node').addEventListener('click', () => {
-const maxId = state.nodes.reduce((m, n) => Math.max(m, parseInt(n.id, 10) || 0), 0);
-const id = String(maxId + 1), rect = viewport.getBoundingClientRect();
-state.nodes.push({ id, title: '新节点', desc: '双击或使用右侧面板编辑内容', owner: '待分配',
-category: Object.keys(CATEGORIES)[0],
-x: Math.round((rect.width / 2 - state.view.x) / state.view.scale - NODE_W / 2),
-y: Math.round((rect.height / 2 - state.view.y) / state.view.scale - 48)});
-saveData(); renderNodes(); selectNode(id); showToast('已新增节点 #' + id);
+  const maxId = state.nodes.reduce((m, n) => Math.max(m, parseInt(n.id, 10) || 0), 0);
+  const id = String(maxId + 1), rect = viewport.getBoundingClientRect();
+  state.nodes.push({ id:id, title:'新节点', desc:'点击节点在右侧面板编辑全部内容', owner:'待分配',
+    category:Object.keys(CATEGORIES)[0],
+    x:Math.round((rect.width / 2 - state.view.x) / state.view.scale - NODE_W / 2),
+    y:Math.round((rect.height / 2 - state.view.y) / state.view.scale - 48) });
+  saveData(); renderNodes(); selectNode(id); showToast('已新增节点 #' + id);
 });
 viewport.addEventListener('mousedown', ev => {
-if (ev.button!== 0) return;
-if (ev.target!== viewport && ev.target!== world && ev.target!== edgesLayer) return;
-if (!state.connectMode) selectNode(null);
-const sx = ev.clientX, sy = ev.clientY, ox = state.view.x, oy = state.view.y;
-viewport.style.cursor = 'grabbing';
-const onMove = e => { state.view.x = ox + e.clientX - sx; state.view.y = oy + e.clientY - sy; applyViewTransform();};
-const onUp = () => { viewport.style.cursor = state.connectMode? 'crosshair': 'default';
-window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp);};
-window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
+  if (ev.button !== 0) return;
+  if (ev.target !== viewport && ev.target !== world && ev.target !== edgesLayer && ev.target !== nodesLayer) return;
+  if (!state.connectMode) closeInspector();
+  const sx = ev.clientX, sy = ev.clientY, ox = state.view.x, oy = state.view.y;
+  viewport.style.cursor = 'grabbing';
+  const onMove = e => { state.view.x = ox + e.clientX - sx; state.view.y = oy + e.clientY - sy; applyViewTransform(); };
+  const onUp = () => { viewport.style.cursor = state.connectMode ? 'crosshair' : 'default';
+    window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
+  window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
 });
 viewport.addEventListener('wheel', ev => {
-ev.preventDefault();
-const rect = viewport.getBoundingClientRect(), mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
-const next = Math.min(2, Math.max(0.3, state.view.scale * (ev.deltaY < 0? 1.1: 0.9)));
-const r = next / state.view.scale;
-state.view.x = mx - (mx - state.view.x) * r; state.view.y = my - (my - state.view.y) * r;
-state.view.scale = next; applyViewTransform();
-}, { passive: false});
-$('btn-zoom-in').addEventListener('click', () => { state.view.scale = Math.min(2, state.view.scale + 0.15); applyViewTransform();});
-$('btn-zoom-out').addEventListener('click', () => { state.view.scale = Math.max(0.3, state.view.scale - 0.15); applyViewTransform();});
+  ev.preventDefault();
+  const rect = viewport.getBoundingClientRect(), mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+  const next = Math.min(2, Math.max(0.3, state.view.scale * (ev.deltaY < 0 ? 1.1 : 0.9)));
+  const r = next / state.view.scale;
+  state.view.x = mx - (mx - state.view.x) * r; state.view.y = my - (my - state.view.y) * r;
+  state.view.scale = next; applyViewTransform();
+}, { passive:false });
+$('btn-zoom-in').addEventListener('click', () => { state.view.scale = Math.min(2, state.view.scale + 0.15); applyViewTransform(); });
+$('btn-zoom-out').addEventListener('click', () => { state.view.scale = Math.max(0.3, state.view.scale - 0.15); applyViewTransform(); });
 function fitView() {
-if (!state.nodes.length) return;
-let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
-state.nodes.forEach(n => { minX = Math.min(minX, n.x); minY = Math.min(minY, n.y);
-maxX = Math.max(maxX, n.x + NODE_W); maxY = Math.max(maxY, n.y + nodeH(n));});
-const rect = viewport.getBoundingClientRect(), pad = 60;
-const scale = Math.min(1, rect.width / (maxX - minX + pad * 2), rect.height / (maxY - minY + pad * 2));
-state.view.scale = Math.max(0.3, scale);
-state.view.x = (rect.width - (maxX - minX) * state.view.scale) / 2 - minX * state.view.scale;
-state.view.y = Math.max(24, (rect.height - (maxY - minY) * state.view.scale) / 2 - minY * state.view.scale);
-applyViewTransform();
+  if (!state.nodes.length) return;
+  let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+  state.nodes.forEach(n => { minX = Math.min(minX, n.x); minY = Math.min(minY, n.y);
+    maxX = Math.max(maxX, n.x + NODE_W); maxY = Math.max(maxY, n.y + nodeH(n)); });
+  const rect = viewport.getBoundingClientRect(), pad = 60;
+  const scale = Math.min(1, rect.width / (maxX - minX + pad * 2), rect.height / (maxY - minY + pad * 2));
+  state.view.scale = Math.max(0.3, scale);
+  state.view.x = (rect.width - (maxX - minX) * state.view.scale) / 2 - minX * state.view.scale;
+  state.view.y = Math.max(24, (rect.height - (maxY - minY) * state.view.scale) / 2 - minY * state.view.scale);
+  applyViewTransform();
 }
 $('btn-fit-view').addEventListener('click', fitView);
 $('btn-reset').addEventListener('click', () =>
-showConfirm('重置为默认', '确定要清空当前修改，恢复生成时的图表吗？', () => {
-const d = defaultData(); state.nodes = d.nodes; state.edges = d.edges;
-CATEGORIES = buildCategories(DIAGRAM_DATA); refreshCategoryOptions();
-selectNode(null); saveData(); renderNodes(); setTimeout(fitView, 60); showToast('已恢复默认');}));
+  showConfirm('重置为默认', '确定要清空当前修改，恢复生成时的图表吗？', () => {
+    const d = defaultData(); state.nodes = d.nodes; state.edges = d.edges; state.theme = d.theme;
+    CATEGORIES = buildCategories(DIAGRAM_DATA); refreshCategoryOptions(); applyTheme();
+    closeInspector(); saveData(); renderNodes(); setTimeout(fitView, 60); showToast('已恢复默认'); }));
 function download(name, blob) { const url = URL.createObjectURL(blob), a = document.createElement('a');
-a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 500);}
+  a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 500); }
 const fileBase = () => TITLE.replace(/[\\/:*?"<>|]/g, '_') || 'diagram';
 $('btn-export-json').addEventListener('click', () => {
-download(fileBase() + '.json', new Blob([JSON.stringify(
-{ title: TITLE, type: DIAGRAM_DATA.type || 'flowchart', categories: CATEGORIES,
-nodes: state.nodes, edges: state.edges}, null, 2)], { type: 'application/json;charset=utf-8'}));
-showToast('已导出 JSON（可再用 make_diagram.py 生成）');});
+  download(fileBase() + '.json', new Blob([JSON.stringify(
+    { title:TITLE, type:DIAGRAM_DATA.type || 'flowchart', theme:state.theme, categories:CATEGORIES,
+      nodes:state.nodes, edges:state.edges }, null, 2)], { type:'application/json;charset=utf-8' }));
+  showToast('已导出 JSON（含主题/颜色，可再用 make_diagram.py 生成）'); });
 const importInput = $('import-json-input');
-$('btn-import-json').addEventListener('click', () => { importInput.value = ''; importInput.click();});
+$('btn-import-json').addEventListener('click', () => { importInput.value = ''; importInput.click(); });
 importInput.addEventListener('change', ev => {
-const file = ev.target.files && ev.target.files[0]; if (!file) return;
-const reader = new FileReader();
-reader.onload = () => { try { const p = JSON.parse(String(reader.result));
-if (!Array.isArray(p.nodes) ||!Array.isArray(p.edges)) { showToast('JSON 格式不正确，需包含 nodes 与 edges'); return;}
-state.nodes = p.nodes; state.edges = p.edges;
-CATEGORIES = buildCategories({ categories: p.categories || {}, nodes: p.nodes});
-refreshCategoryOptions(); selectNode(null); saveData(); renderNodes();
-setTimeout(fitView, 60); showToast('已导入图表 JSON');
-} catch (e) { showToast('解析 JSON 失败，请检查文件内容');}};
-reader.readAsText(file, 'utf-8');
+  const file = ev.target.files && ev.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => { try { const p = JSON.parse(String(reader.result));
+    if (!Array.isArray(p.nodes) || !Array.isArray(p.edges)) { showToast('JSON 格式不正确，需包含 nodes 与 edges'); return; }
+    state.nodes = p.nodes; state.edges = p.edges; state.theme = p.theme || 'dots';
+    CATEGORIES = buildCategories({ categories:p.categories || {}, nodes:p.nodes });
+    refreshCategoryOptions(); applyTheme(); closeInspector(); saveData(); renderNodes();
+    setTimeout(fitView, 60); showToast('已导入图表 JSON');
+  } catch (e) { showToast('解析 JSON 失败，请检查文件内容'); } };
+  reader.readAsText(file, 'utf-8');
 });
 function wrapText(s, per) { const out = []; s = String(s || '');
-for (let i = 0; i < s.length && out.length < 3; i += per) out.push(s.slice(i, i + per)); return out;}
+  for (let i = 0; i < s.length && out.length < 3; i += per) out.push(s.slice(i, i + per)); return out; }
 function buildExportSvg() {
-const pad = 48; let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
-state.nodes.forEach(n => { minX = Math.min(minX, n.x); minY = Math.min(minY, n.y);
-maxX = Math.max(maxX, n.x + NODE_W); maxY = Math.max(maxY, n.y + nodeH(n));});
-if (!state.nodes.length) { minX = minY = 0; maxX = 600; maxY = 400;}
-const width = Math.max(600, maxX - minX + pad * 2), height = Math.max(400, maxY - minY + pad * 2);
-const map = new Map(state.nodes.map(n => [String(n.id), n]));
-let edges = '', nodes = '';
-state.edges.forEach(e => { const f = map.get(String(e.from)), t = map.get(String(e.to)); if (!f ||!t) return;
-const { d, mid} = edgeGeometry(f, t);
-edges += `<path d="${d}" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#exp-arrow)"/>`;
-if (e.label) edges += `<text x="${mid.x}" y="${mid.y - 6}" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#64748b">${escapeHtml(e.label)}</text>`;});
-state.nodes.forEach(n => { const cat = CATEGORIES[n.category] || Object.values(CATEGORIES)[0], h = nodeH(n);
-const lines = wrapText(n.desc, 17).map((ln, i) =>
-`<text x="14" y="${48 + i * 16}" font-family="sans-serif" font-size="11" fill="#64748b">${escapeHtml(ln)}</text>`).join('');
-nodes += `<g transform="translate(${n.x},${n.y})"><rect width="${NODE_W}" height="${h}" rx="12" fill="#fff" stroke="#e2e8f0" stroke-width="1.5"/>` +
-`<rect width="${NODE_W}" height="6" rx="3" fill="${cat.bar}"/>` +
-`<text x="14" y="28" font-family="sans-serif" font-size="13" font-weight="600" fill="#0f172a">${escapeHtml(n.title)}</text>${lines}` +
-`<rect x="14" y="${h - 28}" width="92" height="18" rx="9" fill="${cat.badgeBg}"/>` +
-`<text x="24" y="${h - 15}" font-family="sans-serif" font-size="10" font-weight="500" fill="${cat.badgeText}">${escapeHtml(n.owner || cat.label)}</text></g>`;});
-const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
-`<defs><marker id="exp-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8"/></marker></defs>` +
-`<rect width="100%" height="100%" fill="#f8fafc"/><g transform="translate(${pad - minX},${pad - minY})">${edges}${nodes}</g></svg>`;
-return { svg, width, height};
+  const pad = 48; let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+  state.nodes.forEach(n => { minX = Math.min(minX, n.x); minY = Math.min(minY, n.y);
+    maxX = Math.max(maxX, n.x + NODE_W); maxY = Math.max(maxY, n.y + nodeH(n)); });
+  if (!state.nodes.length) { minX = minY = 0; maxX = 600; maxY = 400; }
+  const width = Math.max(600, maxX - minX + pad * 2), height = Math.max(400, maxY - minY + pad * 2);
+  const map = new Map(state.nodes.map(n => [String(n.id), n]));
+  let defs = '', edges = '', nodes = '';
+  state.edges.forEach((e, i) => { const f = map.get(String(e.from)), t = map.get(String(e.to)); if (!f || !t) return;
+    const geo = edgeGeometry(f, t), color = edgeColor(e), mid = 'exp-arrow-' + i;
+    defs += '<marker id="' + mid + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="' + color + '"/></marker>';
+    edges += '<path d="' + geo.d + '" fill="none" stroke="' + color + '" stroke-width="' + (e.width || 2) + '"' +
+      (edgeDash(e) ? ' stroke-dasharray="' + edgeDash(e) + '"' : '') +
+      (e.arrow !== false ? ' marker-end="url(#' + mid + ')"' : '') + '/>';
+    if (e.label) edges += '<text x="' + geo.mid.x + '" y="' + (geo.mid.y - 6) + '" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">' + escapeHtml(e.label) + '</text>'; });
+  state.nodes.forEach(n => { const cat = catOf(n), h = nodeH(n);
+    let y = 48;
+    const descLines = wrapText(n.desc, 17).map(ln => { const s = '<text x="14" y="' + y + '" font-family="sans-serif" font-size="11" fill="#64748b">' + escapeHtml(ln) + '</text>'; y += 16; return s; }).join('');
+    const noteLines = wrapText(n.note, 19).map(ln => { const s = '<text x="14" y="' + y + '" font-family="sans-serif" font-size="10" font-style="italic" fill="#94a3b8">' + escapeHtml(ln) + '</text>'; y += 14; return s; }).join('');
+    const linkLine = n.link ? '<text x="14" y="' + y + '" font-family="sans-serif" font-size="10" fill="#2563eb">' + escapeHtml(String(n.link).slice(0, 34)) + '</text>' : '';
+    nodes += '<g transform="translate(' + n.x + ',' + n.y + ')"><rect width="' + NODE_W + '" height="' + h + '" rx="12" fill="#fff" stroke="#e2e8f0" stroke-width="1.5"/>' +
+      '<rect width="' + NODE_W + '" height="6" rx="3" fill="' + nodeColor(n) + '"/>' +
+      '<text x="14" y="28" font-family="sans-serif" font-size="13" font-weight="600" fill="#0f172a">' + escapeHtml(n.title) + '</text>' +
+      descLines + noteLines + linkLine +
+      '<rect x="14" y="' + (h - 28) + '" width="92" height="18" rx="9" fill="' + cat.badgeBg + '"/>' +
+      '<text x="24" y="' + (h - 15) + '" font-family="sans-serif" font-size="10" font-weight="500" fill="' + cat.badgeText + '">' + escapeHtml(n.owner || cat.label) + '</text>' +
+      '<text x="' + (NODE_W - 14) + '" y="' + (h - 15) + '" text-anchor="end" font-family="sans-serif" font-size="10" fill="#94a3b8">' + escapeHtml(cat.label) + '</text></g>'; });
+  const svg = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '">' +
+    '<defs>' + defs + '</defs>' +
+    '<rect width="100%" height="100%" fill="' + (THEMES[state.theme] || '#f8fafc') + '"/>' +
+    '<g transform="translate(' + (pad - minX) + ',' + (pad - minY) + ')">' + edges + nodes + '</g></svg>';
+  return { svg:svg, width:width, height:height };
 }
 $('btn-export-svg').addEventListener('click', () => {
-download(fileBase() + '.svg', new Blob([buildExportSvg().svg], { type: 'image/svg+xml;charset=utf-8'}));
-showToast('已导出 SVG 矢量图');});
+  download(fileBase() + '.svg', new Blob([buildExportSvg().svg], { type:'image/svg+xml;charset=utf-8' }));
+  showToast('已导出 SVG 矢量图'); });
 $('btn-export-png').addEventListener('click', () => {
-const { svg, width, height} = buildExportSvg();
-const img = new Image(), url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8'}));
-img.onload = () => { const c = document.createElement('canvas');
-c.width = width * 2; c.height = height * 2;
-const ctx = c.getContext('2d'); ctx.scale(2, 2); ctx.drawImage(img, 0, 0);
-URL.revokeObjectURL(url);
-c.toBlob(b => { download(fileBase() + '.png', b); showToast('已导出高清 PNG 图片');}, 'image/png');};
-img.onerror = () => { URL.revokeObjectURL(url); showToast('PNG 导出失败，请尝试导出 SVG');};
-img.src = url;
+  const built = buildExportSvg();
+  const img = new Image(), url = URL.createObjectURL(new Blob([built.svg], { type:'image/svg+xml;charset=utf-8' }));
+  img.onload = () => { const c = document.createElement('canvas');
+    c.width = built.width * 2; c.height = built.height * 2;
+    const ctx = c.getContext('2d'); ctx.scale(2, 2); ctx.drawImage(img, 0, 0);
+    URL.revokeObjectURL(url);
+    c.toBlob(b => { download(fileBase() + '.png', b); showToast('已导出高清 PNG 图片'); }, 'image/png'); };
+  img.onerror = () => { URL.revokeObjectURL(url); showToast('PNG 导出失败，请尝试导出 SVG'); };
+  img.src = url;
 });
-window.addEventListener('load', () => { loadData(); refreshCategoryOptions(); renderNodes(); setTimeout(fitView, 80);});
+window.addEventListener('load', () => {
+  loadData(); refreshCategoryOptions(); applyTheme(); renderNodes(); setTimeout(fitView, 80);
+});
 </script>
 </body>
 </html>
