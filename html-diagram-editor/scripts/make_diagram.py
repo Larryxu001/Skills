@@ -9,6 +9,7 @@
             "nodes": [{"id": "1", "x": 40, "y": 200,                      # x/y 可选
                        "shape": "rect|rounded|square|diamond|circle|ellipse|hexagon",  # 可选,默认 rect
                        "w": 320, "h": 160,   # 可选节点宽高(拖拽画出/自定义尺寸),不给用形状默认
+                       "fill": "#4472c4",    # 可选节点底色(整卡填充,深底自动浅字),不给默认白底
                        "props": [{"key": "title", "label": "标题", "type": "title", "value": "..."},
                                  {"label": "副标题", "type": "text", "value": "..."}]}],  # v5 统一属性数组
             # 旧格式仍兼容并自动迁移为 props: title/badge/desc/owner/category/color/link/note/fields
@@ -101,6 +102,21 @@ def legacy_to_props(n, seq):
     props.append(mk_prop("link", "链接", "link", n.get("link", "")))
     props.append(mk_prop("note", "备注", "note", n.get("note", "")))
     return props
+def normalize_fill(n):
+    """节点底色 fill：#RRGGBB/rgba 保留；也可写在 props 的 fill 属性里，提取到顶层。"""
+    import re
+    if isinstance(n.get("props"), list):
+        rest=[]
+        for pr in n["props"]:
+            if isinstance(pr,dict) and (pr.get("type")=="fill" or pr.get("key")=="fill"):
+                if not n.get("fill") and pr.get("value"): n["fill"]=pr["value"]
+            else: rest.append(pr)
+        n["props"]=rest
+    f=str(n.get("fill") or "").strip()
+    if re.fullmatch(r"#[0-9a-fA-F]{6}",f): n["fill"]=f.lower()
+    elif re.fullmatch(r"rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*(?:,\s*[\d.]+\s*)?\)",f): n["fill"]=f
+    else: n.pop("fill",None)
+
 def normalize_props(n, seq):
     """v5: 统一 props 数组；旧固定字段+fields 自动迁移。"""
     if isinstance(n.get("props"), list) and n["props"]:
@@ -139,6 +155,7 @@ def main():
                 else: n.pop(k, None)
             except (KeyError, TypeError, ValueError):
                 n.pop(k, None)
+        normalize_fill(n)       # 节点底色 fill(可选,默认白底)
         normalize_props(n, seq)  # 统一 props；标号默认按创建先后自动 #1、#2…
     idset = set(ids)
     edges = [e for e in edges if str(e.get("from")) in idset and str(e.get("to")) in idset]
