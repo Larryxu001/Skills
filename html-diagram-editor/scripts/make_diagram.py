@@ -6,8 +6,9 @@
 输入 JSON: {"title": "...", "type": "flowchart|mindmap|org|graph",
             "theme": "dots|white|grid|warm|blueprint|dark",                # 可选,默认 dots
             "categories": {"键": {"label": "中文名", "bar": "#2563eb"}},   # 可选
-            "nodes": [{"id": "1", "title": "...", "desc": "...", "owner": "标签",
-                       "category": "键", "color": "#ff6600",               # 色条任意RGB,可选
+            "nodes": [{"id": "1", "badge": "#1", "title": "...", "desc": "...", "owner": "标签",
+                       "category": "任意分类名", "color": "#ff6600",        # badge标号/分类自由文本/色条任意RGB或rgba,可选
+                       "fields": [{"label": "副标题", "value": "..."}],   # 动态自定义字段,可选任意名
                        "link": "https://...", "note": "备注",              # 可选,有则卡片展示
                        "x": 40, "y": 200}],                                # x/y 可选
             "edges": [{"from": "1", "to": "2", "label": "是",               # label 可选
@@ -91,6 +92,10 @@ def main():
     if len(set(ids)) != len(ids): sys.exit("错误: 节点 id 重复")
     for n, i in zip(nodes, ids):
         n["id"] = i; n.setdefault("title", "未命名节点")
+        n.setdefault("badge", "#" + i)
+        if not isinstance(n.get("fields"), list): n["fields"] = []
+        n["fields"] = [{"label": str(f.get("label", "")), "value": str(f.get("value", ""))}
+                       for f in n["fields"] if isinstance(f, dict)]
     idset = set(ids)
     edges = [e for e in edges if str(e.get("from")) in idset and str(e.get("to")) in idset]
     for e in edges:
