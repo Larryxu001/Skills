@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>交互式图表编辑器</title>
-<!-- html-diagram-editor 模板 v2：真单文件，零外部依赖，离线可用。
+<!-- html-diagram-editor 模板 v3：真单文件，零外部依赖，离线可用。
 数据由 scripts/make_diagram.py 注入下方 DIAGRAM_DATA；也可手动替换。 -->
 <style>
 * { box-sizing:border-box; user-select:none; }
@@ -94,13 +94,25 @@ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .node-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .node-owner { display:inline-flex; font-size:10px; font-weight:500; padding:2px 8px; border-radius:999px; }
 .node-cat { font-size:10px; color:#94a3b8; }
+.node-fields { margin:0 0 8px; display:flex; flex-direction:column; gap:3px; }
+.node-field-row { display:flex; gap:6px; font-size:11px; line-height:1.5; }
+.node-field-label { color:#94a3b8; flex-shrink:0; }
+.node-field-value { color:#334155; word-break:break-word; white-space:pre-wrap; }
+.custom-field-row { display:flex; gap:6px; margin-bottom:6px; align-items:center; }
+.custom-field-row input { padding:7px 9px; font-size:13px; border:1px solid #e2e8f0; border-radius:8px; outline:none; min-width:0; }
+.custom-field-row input:focus { border-color:#3b82f6; box-shadow:0 0 0 3px rgba(59,130,246,.25); }
+.custom-field-row .cf-label { flex:0 0 92px; } .custom-field-row .cf-value { flex:1; }
+.custom-field-row .cf-del { flex-shrink:0; width:28px; height:32px; border:none; border-radius:7px; background:#fef2f2; color:#dc2626; font-size:13px; }
+.custom-field-row .cf-del:hover { background:#fee2e2; }
 
-.edge-hit-path { fill:none; stroke:transparent; stroke-width:16px; cursor:pointer; }
+.edge-hit-path { fill:none; stroke:transparent; stroke-width:28px; cursor:pointer; pointer-events:stroke; }
 .edge-path { fill:none; pointer-events:none; }
-.edge-group:hover .edge-path { filter:brightness(1.25); }
+.edge-group:hover .edge-path { filter:brightness(1.3) drop-shadow(0 0 4px rgba(37,99,235,.55)); }
+.edge-group:hover .edge-label { fill:#1d4ed8; font-weight:600; }
 .edge-group.selected .edge-path { filter:drop-shadow(0 0 3px rgba(37,99,235,.65)); }
 .edge-label { font-size:11px; fill:#475569; paint-order:stroke; stroke:#f8fafc; stroke-width:4px; pointer-events:none; }
-.edge-handle { fill:#fff; stroke:#2563eb; stroke-width:2.5px; cursor:grab; }
+.edge-handle { fill:#fff; stroke:#2563eb; stroke-width:3px; cursor:grab; }
+.edge-handle-halo { fill:rgba(37,99,235,.16); stroke:none; cursor:grab; }
 .edge-handle:hover { fill:#dbeafe; }
 .edge-handle.dragging { cursor:grabbing; fill:#2563eb; }
 .temp-edge { fill:none; stroke:#2563eb; stroke-width:2px; stroke-dasharray:6 4; pointer-events:none; }
@@ -145,6 +157,32 @@ font-size:12px; font-weight:500; display:flex; align-items:center; justify-conte
 .btn-danger:hover { background:#fee2e2; }
 .btn-block { width:100%; justify-content:center; padding:8px 12px; }
 
+/* Excel 式颜色选择器 */
+.color-btn { display:flex; align-items:center; gap:8px; width:100%; padding:7px 10px; background:#fff;
+border:1px solid #e2e8f0; border-radius:8px; font-size:12px; color:#334155; }
+.color-btn:hover { border-color:#94a3b8; }
+.color-btn .cur-swatch { width:22px; height:22px; border-radius:5px; border:1px solid rgba(15,23,42,.2); flex-shrink:0;
+background-image:linear-gradient(45deg,#e2e8f0 25%,transparent 25%),linear-gradient(-45deg,#e2e8f0 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e2e8f0 75%),linear-gradient(-45deg,transparent 75%,#e2e8f0 75%);
+background-size:8px 8px; background-position:0 0,0 4px,4px -4px,-4px 0; }
+.color-btn .cur-hex { font-family:ui-monospace,monospace; flex:1; text-align:left; }
+#color-palette { position:fixed; z-index:60; width:252px; background:#fff; border:1px solid #cbd5e1;
+border-radius:8px; box-shadow:0 12px 32px rgba(15,23,42,.22); padding:8px; font-size:12px; color:#334155; }
+#color-palette .pal-auto { display:flex; align-items:center; gap:8px; width:100%; padding:5px 6px;
+border:1px solid transparent; background:none; border-radius:5px; text-align:left; font-size:12px; }
+#color-palette .pal-auto:hover { background:#e8f1fc; border-color:#a9c8ef; }
+#color-palette .pal-auto .cell { width:18px; height:18px; background:#000; border:1px solid #94a3b8; flex-shrink:0; }
+#color-palette .pal-label { color:#64748b; margin:8px 2px 4px; }
+#color-palette .pal-grid { display:grid; grid-template-columns:repeat(10,1fr); gap:2px; }
+#color-palette .pal-cell { width:100%; aspect-ratio:1; border:1px solid rgba(15,23,42,.15); padding:0; cursor:pointer; }
+#color-palette .pal-cell:hover { outline:2px solid #2563eb; outline-offset:-1px; transform:scale(1.15); position:relative; z-index:1; }
+#color-palette .pal-more { display:flex; align-items:center; gap:8px; width:100%; padding:6px; margin-top:8px;
+border:1px solid transparent; border-top:1px solid #e2e8f0; background:none; border-radius:5px; text-align:left; font-size:12px; }
+#color-palette .pal-more:hover { background:#e8f1fc; }
+#color-palette .pal-custom { border-top:1px solid #e2e8f0; margin-top:6px; padding-top:8px; }
+#color-palette .pal-custom .row { display:flex; gap:6px; align-items:center; margin-bottom:6px; }
+#color-palette .pal-custom input[type=color] { width:40px; height:30px; padding:2px; border:1px solid #e2e8f0; border-radius:6px; background:#fff; cursor:pointer; }
+#color-palette .pal-custom input[type=text] { flex:1; min-width:0; padding:6px 8px; border:1px solid #e2e8f0; border-radius:6px; font-family:ui-monospace,monospace; text-transform:uppercase; }
+#color-palette .pal-custom input[type=range] { flex:1; }
 #toast { pointer-events:none; position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:50;
 background:#0f172a; color:#fff; font-size:12px; padding:8px 16px; border-radius:999px;
 box-shadow:0 8px 20px rgba(15,23,42,.25); opacity:0; transition:opacity .2s; }
@@ -196,7 +234,7 @@ border:1px solid #e2e8f0; width:100%; max-width:320px; padding:20px; }
 <div class="zoombar">
 <button id="btn-zoom-out">-</button><span id="zoom-label">100%</span><button id="btn-zoom-in">+</button>
 </div>
-<div class="hintbar"><span>拖拽节点移动</span><span>•</span><span>点节点/连线编辑</span><span>•</span><span>拖连线端点改接</span><span>•</span><span>滚轮缩放 / 拖空白平移</span></div>
+<div class="hintbar"><span>拖拽节点移动</span><span>•</span><span>点节点/连线编辑（连线附近点击即可）</span><span>•</span><span>拖连线端点改接</span><span>•</span><span>滚轮缩放 / 拖空白平移</span></div>
 <div id="canvas-world">
 <svg id="edges-layer"><defs></defs></svg>
 <div id="nodes-layer"></div>
@@ -212,18 +250,19 @@ border:1px solid #e2e8f0; width:100%; max-width:320px; padding:20px; }
 
 <div id="node-form" class="inspector-form hidden">
 <div class="field"><label>节点标题</label><input id="field-title" type="text" /></div>
+<div class="field"><label>标号</label><input id="field-badge" type="text" placeholder="卡片右上角徽标，如 #1 / A1 / 阶段一" /></div>
 <div class="field"><label>详细说明</label><textarea id="field-desc" rows="3"></textarea></div>
 <div class="field"><label>标签 / 负责人</label><input id="field-owner" type="text" placeholder="例如：负责人 / 阶段" /></div>
-<div class="field"><label>分类</label><select id="field-category"></select></div>
-<div class="field"><label>色条颜色（任意 RGB）</label>
-<div class="color-row">
-<input id="field-node-color" type="color" value="#2563eb" />
-<input id="field-node-color-hex" type="text" maxlength="7" placeholder="#2563EB" />
-<button id="btn-node-color-clear" class="btn outline mini-btn" title="恢复分类色">跟随分类</button>
-</div>
-<div class="swatches" id="node-swatches"></div>
+<div class="field"><label>分类（可自由输入新分类）</label><input id="field-category" type="text" list="category-list" placeholder="输入分类名，可新建" /><datalist id="category-list"></datalist></div>
+<div class="field"><label>色条颜色</label>
+<button type="button" class="color-btn" id="btn-node-color"><span class="cur-swatch"></span><span class="cur-hex"></span><span>▾</span></button>
+<div class="hint">Excel 式色板：主题色 / 标准色 / 更多颜色（自定义 RGB+透明度）；Automatic = 跟随分类色。</div>
 </div>
 <div class="field"><label>链接</label><input id="field-link" type="text" placeholder="https://…（有则卡片展示）" /></div>
+<div class="field"><label>自定义字段（任意新增，如副标题/负责人/日期/状态）</label>
+<div id="custom-fields"></div>
+<button type="button" id="btn-add-field" class="btn outline btn-block">＋ 新增字段</button>
+</div>
 <div class="field"><label>备注</label><textarea id="field-note" rows="2" placeholder="补充备注（有则卡片展示）"></textarea></div>
 <div class="danger-zone">
 <button id="btn-delete-node" class="btn-danger">删除此节点及关联连线</button>
@@ -232,12 +271,9 @@ border:1px solid #e2e8f0; width:100%; max-width:320px; padding:20px; }
 
 <div id="edge-form" class="inspector-form hidden">
 <div class="field"><label>连线标签</label><input id="field-edge-label" type="text" placeholder="例如：是 / 否 / 通过" /></div>
-<div class="field"><label>连线颜色（任意 RGB）</label>
-<div class="color-row">
-<input id="field-edge-color" type="color" value="#94a3b8" />
-<input id="field-edge-color-hex" type="text" maxlength="7" placeholder="#94A3B8" />
-</div>
-<div class="swatches" id="edge-swatches"></div>
+<div class="field"><label>连线颜色</label>
+<button type="button" class="color-btn" id="btn-edge-color"><span class="cur-swatch"></span><span class="cur-hex"></span><span>▾</span></button>
+<div class="hint">Excel 式色板；Automatic = 默认灰。</div>
 </div>
 <div class="field"><label>线型与粗细</label>
 <div class="row">
@@ -263,6 +299,7 @@ border:1px solid #e2e8f0; width:100%; max-width:320px; padding:20px; }
 </aside>
 </div>
 
+<div id="color-palette" class="hidden"></div>
 <div id="toast"></div>
 <div id="modal-overlay" class="hidden">
 <div class="modal">
@@ -281,8 +318,6 @@ const DIAGRAM_DATA = /*__DIAGRAM_DATA__*/{"title":"示例图","type":"flowchart"
 
 const NODE_W = 230;
 const THEMES = { dots:'#f8fafc', white:'#ffffff', grid:'#fdfdfd', warm:'#faf6ee', blueprint:'#eaf2fb', dark:'#1e293b' };
-const PRESET_COLORS = ['#2563eb','#0d9488','#059669','#65a30d','#d97706','#ea580c','#dc2626','#db2777',
-  '#9333ea','#4f46e5','#0891b2','#475569','#94a3b8','#0f172a','#b45309','#be185d'];
 const PALETTE = [
   { bar:'#2563eb', badgeBg:'#eff6ff', badgeText:'#1d4ed8' },
   { bar:'#0d9488', badgeBg:'#f0fdfa', badgeText:'#0f766e' },
@@ -324,10 +359,10 @@ const viewport = $('canvas-viewport'), world = $('canvas-world'), nodesLayer = $
   connectBanner = $('connect-banner'), connectBannerText = $('connect-banner-text'),
   inspector = $('inspector'), inspectorTitle = $('inspector-title'), inspectorId = $('inspector-id'),
   nodeForm = $('node-form'), edgeForm = $('edge-form'), themeSelect = $('theme-select');
-const F = { title:$('field-title'), desc:$('field-desc'), owner:$('field-owner'), category:$('field-category'),
-  nodeColor:$('field-node-color'), nodeColorHex:$('field-node-color-hex'),
+const F = { title:$('field-title'), badge:$('field-badge'), desc:$('field-desc'), owner:$('field-owner'),
+  category:$('field-category'), customFields:$('custom-fields'),
   link:$('field-link'), note:$('field-note'),
-  edgeLabel:$('field-edge-label'), edgeColor:$('field-edge-color'), edgeColorHex:$('field-edge-color-hex'),
+  edgeLabel:$('field-edge-label'),
   edgeStyle:$('field-edge-style'), edgeWidth:$('field-edge-width'), edgeArrow:$('field-edge-arrow') };
 
 function defaultData() {
@@ -342,6 +377,32 @@ function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c
 function validHex(s) { return /^#[0-9a-fA-F]{6}$/.test(String(s || '').trim()); }
 function normHex(s) { s = String(s || '').trim(); if (/^[0-9a-fA-F]{6}$/.test(s)) s = '#' + s;
   return validHex(s) ? s.toLowerCase() : null; }
+/* 颜色可为 #RRGGBB 或 rgba(r,g,b,a)（Excel 色板透明度） */
+function parseColor(s) {
+  s = String(s || '').trim();
+  const hex = normHex(s);
+  if (hex) return { r:parseInt(hex.slice(1,3),16), g:parseInt(hex.slice(3,5),16), b:parseInt(hex.slice(5,7),16), a:1, hex:hex };
+  const m = s.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/i);
+  if (!m) return null;
+  const r = Math.min(255,+m[1]), g = Math.min(255,+m[2]), b = Math.min(255,+m[3]);
+  const a = m[4] == null ? 1 : Math.max(0, Math.min(1, parseFloat(m[4])));
+  const hx = '#' + [r,g,b].map(v => v.toString(16).padStart(2,'0')).join('');
+  return { r:r, g:g, b:b, a:a, hex:hx };
+}
+function colorCss(c) { const p = parseColor(c); if (!p) return null;
+  return p.a >= 1 ? p.hex : 'rgba(' + p.r + ',' + p.g + ',' + p.b + ',' + p.a + ')'; }
+function mixHex(hex, target, f) { const p = parseColor(hex), t = parseColor(target);
+  const m = (a,b) => Math.round(a + (b - a) * f);
+  return '#' + [m(p.r,t.r),m(p.g,t.g),m(p.b,t.b)].map(v => v.toString(16).padStart(2,'0')).join(''); }
+/* 节点数据归一：标号默认 #id、自定义字段默认空数组（旧数据兼容） */
+function normalizeNode(n) {
+  if (n.badge == null || n.badge === '') n.badge = '#' + n.id;
+  if (!Array.isArray(n.fields)) n.fields = [];
+  n.fields = n.fields.filter(f => f && (f.label != null || f.value != null))
+    .map(f => ({ label:String(f.label || ''), value:String(f.value || '') }));
+  return n;
+}
+function normalizeAll() { state.nodes.forEach(normalizeNode); }
 let toastTimer = null;
 function showToast(msg) { const el = $('toast'); el.textContent = msg; el.style.opacity = '1';
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.style.opacity = '0', 2200); }
@@ -355,11 +416,11 @@ function loadData() {
   try { const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) { const p = JSON.parse(raw);
       if (Array.isArray(p.nodes) && Array.isArray(p.edges)) {
-        state.nodes = p.nodes; state.edges = p.edges; state.theme = p.theme || 'dots';
+        state.nodes = p.nodes; state.edges = p.edges; state.theme = p.theme || 'dots'; normalizeAll();
         if (p.categories) CATEGORIES = buildCategories({ categories:p.categories, nodes:p.nodes });
         return; } }
   } catch (e) { console.warn('读取本地缓存失败，使用注入数据', e); }
-  const d = defaultData(); state.nodes = d.nodes; state.edges = d.edges; state.theme = d.theme;
+  const d = defaultData(); state.nodes = d.nodes; state.edges = d.edges; state.theme = d.theme; normalizeAll();
 }
 function saveData() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(
@@ -378,15 +439,24 @@ function applyViewTransform() {
   zoomLabel.textContent = Math.round(state.view.scale * 100) + '%';
 }
 function refreshCategoryOptions() {
-  F.category.innerHTML = '';
-  Object.entries(CATEGORIES).forEach(([k, c]) => {
-    const o = document.createElement('option'); o.value = k; o.textContent = c.label; F.category.appendChild(o);
+  const list = $('category-list'); list.innerHTML = '';
+  Object.values(CATEGORIES).forEach(c => {
+    const o = document.createElement('option'); o.value = c.label; list.appendChild(o);
   });
+}
+/* 自由分类：按名称找已有分类，没有则新建并自动配色、加入建议 */
+function ensureCategory(name) {
+  name = String(name || '').trim(); if (!name) return null;
+  for (const [k, c] of Object.entries(CATEGORIES)) if (k === name || c.label === name) return k;
+  const p = PALETTE[Object.keys(CATEGORIES).length % PALETTE.length];
+  CATEGORIES[name] = { label:name, bar:p.bar, badgeBg:p.badgeBg, badgeText:p.badgeText };
+  refreshCategoryOptions();
+  return name;
 }
 function nodeH(n) { const el = document.getElementById('node-' + n.id); return el ? el.offsetHeight : 100; }
 function catOf(n) { return CATEGORIES[n.category] || Object.values(CATEGORIES)[0]; }
-function nodeColor(n) { return normHex(n.color) || catOf(n).bar; }
-function edgeColor(e) { return normHex(e.color) || '#94a3b8'; }
+function nodeColor(n) { return colorCss(n.color) || catOf(n).bar; }
+function edgeColor(e) { return colorCss(e.color) || '#94a3b8'; }
 function edgeDash(e) { return e.style === 'dashed' ? '8 5' : e.style === 'dotted' ? '2 5' : ''; }
 
 /* 智能锚点：目标在右→右出左入；在下且横向重叠→下出上入；反之镜像 */
@@ -406,7 +476,12 @@ function edgeGeometry(f, t) {
     d = 'M ' + p1.x + ' ' + p1.y + ' C ' + p1.x + ' ' + (p1.y + k * s) + ', ' + p2.x + ' ' + (p2.y - k * s) + ', ' + p2.x + ' ' + p2.y;
   } else { const k = Math.max(Math.abs(p2.x - p1.x) * 0.5, 56), s = p2.x >= p1.x ? 1 : -1;
     d = 'M ' + p1.x + ' ' + p1.y + ' C ' + (p1.x + k * s) + ' ' + p1.y + ', ' + (p2.x - k * s) + ' ' + p2.y + ', ' + p2.x + ' ' + p2.y; }
-  return { d:d, p1:p1, p2:p2, mid:{ x:(p1.x + p2.x) / 2, y:(p1.y + p2.y) / 2 } };
+  const ctrl = vertical
+    ? [{ x:p1.x, y:p1.y + Math.max(Math.abs(p2.y - p1.y) * 0.5, 40) * (p2.y >= p1.y ? 1 : -1) },
+       { x:p2.x, y:p2.y - Math.max(Math.abs(p2.y - p1.y) * 0.5, 40) * (p2.y >= p1.y ? 1 : -1) }]
+    : [{ x:p1.x + Math.max(Math.abs(p2.x - p1.x) * 0.5, 56) * (p2.x >= p1.x ? 1 : -1), y:p1.y },
+       { x:p2.x - Math.max(Math.abs(p2.x - p1.x) * 0.5, 56) * (p2.x >= p1.x ? 1 : -1), y:p2.y }];
+  return { d:d, p1:p1, p2:p2, c1:ctrl[0], c2:ctrl[1], mid:{ x:(p1.x + p2.x) / 2, y:(p1.y + p2.y) / 2 } };
 }
 const SVGNS = 'http://www.w3.org/2000/svg';
 function svgEl(tag, attrs) { const el = document.createElementNS(SVGNS, tag);
@@ -429,8 +504,9 @@ function renderEdges() {
     const g = svgEl('g', { 'class':'edge-group' + (state.selectedEdgeId === edge.id ? ' selected' : '') });
     const hit = svgEl('path', { d:geo.d, 'class':'edge-hit-path' });
     hit.innerHTML = '<title>点击编辑此连线</title>';
+    const sel = state.selectedEdgeId === edge.id;
     const path = svgEl('path', { d:geo.d, 'class':'edge-path', stroke:color,
-      'stroke-width': edge.width || 2, 'stroke-linecap':'round' });
+      'stroke-width': (edge.width || 2) + (sel ? 2 : 0), 'stroke-linecap':'round' });
     const dash = edgeDash(edge); if (dash) path.setAttribute('stroke-dasharray', dash);
     if (edge.arrow !== false) path.setAttribute('marker-end', 'url(#' + markerId + ')');
     hit.addEventListener('mousedown', ev => ev.stopPropagation());
@@ -442,14 +518,37 @@ function renderEdges() {
     /* 选中时两端出现拖拽手柄，可改接 */
     if (state.selectedEdgeId === edge.id) {
       [['from', geo.p1], ['to', geo.p2]].forEach(([end, p]) => {
-        const h = svgEl('circle', { cx:p.x, cy:p.y, r:8, 'class':'edge-handle' });
+        const halo = svgEl('circle', { cx:p.x, cy:p.y, r:17, 'class':'edge-handle-halo' });
+        const h = svgEl('circle', { cx:p.x, cy:p.y, r:10, 'class':'edge-handle' });
         h.innerHTML = '<title>拖到其他节点改接</title>';
+        halo.addEventListener('mousedown', ev => startEndpointDrag(ev, edge, end, h));
         h.addEventListener('mousedown', ev => startEndpointDrag(ev, edge, end, h));
-        g.appendChild(h);
+        g.appendChild(halo); g.appendChild(h);
       });
     }
     edgesLayer.appendChild(g);
   });
+}
+/* 连线近距离吸附：采样贝塞尔曲线找距点击点最近的连线（容错点击） */
+function cubicPoint(geo, t) {
+  const u = 1 - t;
+  return { x:u*u*u*geo.p1.x + 3*u*u*t*geo.c1.x + 3*u*t*t*geo.c2.x + t*t*t*geo.p2.x,
+           y:u*u*u*geo.p1.y + 3*u*u*t*geo.c1.y + 3*u*t*t*geo.c2.y + t*t*t*geo.p2.y };
+}
+function nearestEdge(wx, wy, maxDist) {
+  const map = new Map(state.nodes.map(n => [String(n.id), n]));
+  let best = null, bestD = maxDist;
+  state.edges.forEach(edge => {
+    const f = map.get(String(edge.from)), t = map.get(String(edge.to));
+    if (!f || !t) return;
+    const geo = edgeGeometry(f, t);
+    for (let i = 0; i <= 40; i++) {
+      const p = cubicPoint(geo, i / 40);
+      const d = Math.hypot(p.x - wx, p.y - wy);
+      if (d < bestD) { bestD = d; best = edge; }
+    }
+  });
+  return best;
 }
 /* 拖拽连线端点改接：跟随画临时线，松开落在节点上则改接 */
 function startEndpointDrag(ev, edge, end, handle) {
@@ -503,8 +602,14 @@ function renderNodes() {
     el.style.left = node.x + 'px'; el.style.top = node.y + 'px';
     let html = '<div class="node-bar" style="background:' + bar + '"></div><div class="node-body">' +
       '<div class="node-head"><div class="node-title">' + escapeHtml(node.title || '未命名节点') + '</div>' +
-      '<span class="node-id" style="background:' + cat.badgeBg + ';color:' + cat.badgeText + '">#' + escapeHtml(node.id) + '</span></div>';
+      '<span class="node-id" style="background:' + cat.badgeBg + ';color:' + cat.badgeText + '">' + escapeHtml(node.badge || ('#' + node.id)) + '</span></div>';
     if (node.desc) html += '<p class="node-desc">' + escapeHtml(node.desc) + '</p>';
+    if (node.fields && node.fields.length) {
+      html += '<div class="node-fields">' + node.fields.map(f =>
+        '<div class="node-field-row"><span class="node-field-label">' + escapeHtml(f.label) +
+        (f.label ? '：' : '') + '</span><span class="node-field-value">' + escapeHtml(f.value) + '</span></div>'
+      ).join('') + '</div>';
+    }
     if (node.note) html += '<p class="node-note">' + escapeHtml(node.note) + '</p>';
     if (node.link) html += '<a class="node-link" href="' + escapeHtml(node.link) + '" target="_blank" rel="noopener">🔗 ' + escapeHtml(node.link) + '</a>';
     html += '<div class="node-foot"><span class="node-owner" style="background:' + cat.badgeBg + ';color:' + cat.badgeText + '">' +
@@ -542,6 +647,7 @@ function openInspector(kind) {
   inspectorTitle.textContent = kind === 'node' ? '节点属性' : '连线属性';
 }
 function closeInspector() {
+  closePalette();
   inspector.classList.remove('open');
   state.selectedNodeId = null; state.selectedEdgeId = null;
   document.querySelectorAll('.flow-node.selected').forEach(el => el.classList.remove('selected'));
@@ -558,9 +664,12 @@ function selectNode(id) {
   if (!node) { closeInspector(); return; }
   openInspector('node');
   inspectorId.textContent = 'ID: ' + node.id;
-  F.title.value = node.title || ''; F.desc.value = node.desc || '';
-  F.owner.value = node.owner || ''; F.category.value = node.category || Object.keys(CATEGORIES)[0];
+  normalizeNode(node);
+  F.title.value = node.title || ''; F.badge.value = node.badge || '';
+  F.desc.value = node.desc || '';
+  F.owner.value = node.owner || ''; F.category.value = catOf(node).label;
   F.link.value = node.link || ''; F.note.value = node.note || '';
+  renderFieldEditor(node);
   setColorControls('node', nodeColor(node));
   renderEdges();
 }
@@ -581,46 +690,111 @@ function fillEdgeForm(edge) {
   F.edgeArrow.checked = edge.arrow !== false;
   setColorControls('edge', edgeColor(edge));
 }
-/* ===== 颜色控件（选择器+十六进制+色板同步） ===== */
-function buildSwatches(containerId, kind) {
-  const box = $(containerId); box.innerHTML = '';
-  PRESET_COLORS.forEach(c => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'swatch'; b.style.background = c; b.title = c; b.dataset.color = c;
-    b.addEventListener('click', () => applyColor(kind, c));
-    box.appendChild(b);
-  });
-}
+/* ===== Excel 式颜色选择器（节点色条/连线共用） =====
+   Automatic / Theme Colors(10列×明暗梯度) / Standard Colors / More Colors…(自定义+透明度) */
+const EXCEL_THEME = ['#ffffff','#000000','#44546a','#4472c4','#ed7d31','#a5a5a5','#ffc000','#5b9bd5','#70ad47','#264478'];
+const EXCEL_STANDARD = ['#c00000','#ff0000','#ffc000','#ffff00','#92d050','#00b050','#00b0f0','#0070c0','#002060','#7030a0'];
+const paletteEl = $('color-palette');
+let paletteKind = null;
 function setColorControls(kind, color) {
-  const picker = kind === 'node' ? F.nodeColor : F.edgeColor;
-  const hex = kind === 'node' ? F.nodeColorHex : F.edgeColorHex;
-  picker.value = color; hex.value = color.toUpperCase();
-  $(kind + '-swatches').querySelectorAll('.swatch').forEach(s =>
-    s.classList.toggle('active', s.dataset.color === color));
+  const btn = $(kind === 'node' ? 'btn-node-color' : 'btn-edge-color');
+  const p = parseColor(color);
+  btn.querySelector('.cur-swatch').style.backgroundColor = color;
+  btn.querySelector('.cur-hex').textContent = p ? (p.a >= 1 ? p.hex.toUpperCase()
+    : 'rgba(' + p.r + ',' + p.g + ',' + p.b + ',' + p.a + ')') : color;
 }
 function applyColor(kind, color) {
-  const c = normHex(color); if (!c) return;
+  if (color === 'automatic') {
+    if (kind === 'node') { const n = state.nodes.find(x => String(x.id) === String(state.selectedNodeId));
+      if (!n) return; delete n.color; saveData(); renderNodes(); setColorControls('node', nodeColor(n));
+      showToast('色条已跟随分类色'); }
+    else { const e = state.edges.find(x => x.id === state.selectedEdgeId);
+      if (!e) return; delete e.color; saveData(); renderEdges(); setColorControls('edge', edgeColor(e)); }
+    return;
+  }
+  const c = colorCss(color); if (!c) return;
   setColorControls(kind, c);
   if (kind === 'node') updateSelectedNode({ color:c });
   else updateSelectedEdge({ color:c });
 }
-function wireColor(kind, picker, hex) {
-  picker.addEventListener('input', () => applyColor(kind, picker.value));
-  hex.addEventListener('input', () => { const c = normHex(hex.value); if (c) applyColor(kind, c); });
-  hex.addEventListener('change', () => { const c = normHex(hex.value);
-    if (!c) { showToast('颜色格式应为 #RRGGBB');
-      if (kind === 'node') { const n = state.nodes.find(x => String(x.id) === String(state.selectedNodeId));
-        if (n) setColorControls('node', nodeColor(n)); }
-      else { const e = state.edges.find(x => x.id === state.selectedEdgeId);
-        if (e) setColorControls('edge', edgeColor(e)); } } });
+function closePalette() { paletteEl.classList.add('hidden'); paletteKind = null; }
+function openPalette(kind, anchorBtn) {
+  if (paletteKind === kind && !paletteEl.classList.contains('hidden')) { closePalette(); return; }
+  paletteKind = kind;
+  const cur = kind === 'node'
+    ? nodeColor(state.nodes.find(x => String(x.id) === String(state.selectedNodeId)) || {})
+    : edgeColor(state.edges.find(x => x.id === state.selectedEdgeId) || {});
+  const curP = parseColor(cur) || { hex:'#000000', a:1 };
+  const cell = c => '<button type="button" class="pal-cell" data-color="' + c + '" title="' + c.toUpperCase() +
+    '" style="background:' + c + '"></button>';
+  let grid = EXCEL_THEME.map(cell).join('');
+  [0.8, 0.6, 0.4, -0.25, -0.5].forEach(f => {
+    grid += EXCEL_THEME.map(c => cell(f >= 0 ? mixHex(c, '#ffffff', f) : mixHex(c, '#000000', -f))).join('');
+  });
+  paletteEl.innerHTML =
+    '<button type="button" class="pal-auto" data-color="automatic"><span class="cell"></span>Automatic' +
+      (kind === 'node' ? '（跟随分类色）' : '（默认灰）') + '</button>' +
+    '<div class="pal-label">Theme Colors</div><div class="pal-grid">' + grid + '</div>' +
+    '<div class="pal-label">Standard Colors</div><div class="pal-grid">' +
+      EXCEL_STANDARD.map(cell).join('') + '</div>' +
+    '<button type="button" class="pal-more" id="pal-more-btn">🎨 More Colors…</button>' +
+    '<div class="pal-custom hidden" id="pal-custom">' +
+      '<div class="row"><input type="color" id="pal-native" value="' + curP.hex + '" />' +
+      '<input type="text" id="pal-hex" maxlength="7" value="' + curP.hex.toUpperCase() + '" /></div>' +
+      '<div class="row"><span>透明度</span><input type="range" id="pal-alpha" min="0" max="100" value="' +
+        Math.round((1 - curP.a) * 100) + '" /><span id="pal-alpha-val">' +
+        Math.round((1 - curP.a) * 100) + '%</span></div>' +
+      '<div class="hint">拖动透明度或改颜色即时生效。</div></div>';
+  paletteEl.classList.remove('hidden');
+  const r = anchorBtn.getBoundingClientRect();
+  paletteEl.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 264)) + 'px';
+  paletteEl.style.top = Math.min(r.bottom + 6, window.innerHeight - paletteEl.offsetHeight - 8) + 'px';
+  paletteEl.querySelectorAll('[data-color]').forEach(b =>
+    b.addEventListener('click', () => { applyColor(kind, b.dataset.color); closePalette(); }));
+  $('pal-more-btn').addEventListener('click', () => $('pal-custom').classList.toggle('hidden'));
+  const applyCustom = () => {
+    const hex = normHex($('pal-hex').value) || $('pal-native').value;
+    const alpha = 1 - (+$('pal-alpha').value) / 100;
+    $('pal-alpha-val').textContent = $('pal-alpha').value + '%';
+    const p = parseColor(hex);
+    applyColor(kind, alpha >= 1 ? hex : 'rgba(' + p.r + ',' + p.g + ',' + p.b + ',' + alpha.toFixed(2) + ')');
+  };
+  $('pal-native').addEventListener('input', () => { $('pal-hex').value = $('pal-native').value.toUpperCase(); applyCustom(); });
+  $('pal-hex').addEventListener('input', () => { if (normHex($('pal-hex').value)) applyCustom(); });
+  $('pal-alpha').addEventListener('input', applyCustom);
 }
-buildSwatches('node-swatches', 'node'); buildSwatches('edge-swatches', 'edge');
-wireColor('node', F.nodeColor, F.nodeColorHex);
-wireColor('edge', F.edgeColor, F.edgeColorHex);
-$('btn-node-color-clear').addEventListener('click', () => {
+$('btn-node-color').addEventListener('click', ev => { ev.stopPropagation(); openPalette('node', ev.currentTarget); });
+$('btn-edge-color').addEventListener('click', ev => { ev.stopPropagation(); openPalette('edge', ev.currentTarget); });
+document.addEventListener('mousedown', ev => {
+  if (!paletteEl.classList.contains('hidden') && !paletteEl.contains(ev.target)) closePalette();
+});
+/* ===== 自定义字段编辑器：任意新增/改名/改值/删除 ===== */
+function renderFieldEditor(node) {
+  normalizeNode(node);
+  F.customFields.innerHTML = '';
+  node.fields.forEach((f, i) => {
+    const row = document.createElement('div'); row.className = 'custom-field-row';
+    const lab = document.createElement('input'); lab.className = 'cf-label';
+    lab.value = f.label; lab.placeholder = '字段名';
+    const val = document.createElement('input'); val.className = 'cf-value';
+    val.value = f.value; val.placeholder = '字段值';
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'cf-del';
+    del.textContent = '✕'; del.title = '删除此字段';
+    lab.addEventListener('input', () => { node.fields[i].label = lab.value; saveData(); renderNodes(); });
+    val.addEventListener('input', () => { node.fields[i].value = val.value; saveData(); renderNodes(); });
+    del.addEventListener('click', () => { node.fields.splice(i, 1); saveData();
+      renderFieldEditor(node); renderNodes(); });
+    row.appendChild(lab); row.appendChild(val); row.appendChild(del);
+    F.customFields.appendChild(row);
+  });
+}
+$('btn-add-field').addEventListener('click', () => {
   const n = state.nodes.find(x => String(x.id) === String(state.selectedNodeId));
-  if (!n) return; delete n.color; saveData(); renderNodes(); setColorControls('node', nodeColor(n));
-  showToast('色条已跟随分类色');
+  if (!n) return; normalizeNode(n);
+  n.fields.push({ label:'', value:'' }); saveData();
+  renderFieldEditor(n); renderNodes();
+  const inputs = F.customFields.querySelectorAll('.cf-label');
+  if (inputs.length) inputs[inputs.length - 1].focus();
 });
 /* ===== 节点字段编辑：即时反映卡片 ===== */
 function updateSelectedNode(patch) {
@@ -628,11 +802,16 @@ function updateSelectedNode(patch) {
   if (!n) return; Object.assign(n, patch); saveData(); renderNodes();
 }
 F.title.addEventListener('input', () => updateSelectedNode({ title:F.title.value }));
+F.badge.addEventListener('input', () => updateSelectedNode({ badge:F.badge.value }));
 F.desc.addEventListener('input', () => updateSelectedNode({ desc:F.desc.value }));
 F.owner.addEventListener('input', () => updateSelectedNode({ owner:F.owner.value }));
-F.category.addEventListener('change', () => { updateSelectedNode({ category:F.category.value });
+F.category.addEventListener('input', () => {
+  const key = ensureCategory(F.category.value);
+  if (!key) return;
+  updateSelectedNode({ category:key });
   const n = state.nodes.find(x => String(x.id) === String(state.selectedNodeId));
-  if (n && !n.color) setColorControls('node', nodeColor(n)); });
+  if (n && !n.color) setColorControls('node', nodeColor(n));
+});
 F.link.addEventListener('input', () => updateSelectedNode({ link:F.link.value.trim() }));
 F.note.addEventListener('input', () => updateSelectedNode({ note:F.note.value }));
 $('btn-delete-node').addEventListener('click', () => {
@@ -693,8 +872,8 @@ $('btn-cancel-connect').addEventListener('click', () => setConnectMode(false));
 $('btn-add-node').addEventListener('click', () => {
   const maxId = state.nodes.reduce((m, n) => Math.max(m, parseInt(n.id, 10) || 0), 0);
   const id = String(maxId + 1), rect = viewport.getBoundingClientRect();
-  state.nodes.push({ id:id, title:'新节点', desc:'点击节点在右侧面板编辑全部内容', owner:'待分配',
-    category:Object.keys(CATEGORIES)[0],
+  state.nodes.push({ id:id, badge:'#' + id, title:'新节点', desc:'点击节点在右侧面板编辑全部内容', owner:'待分配',
+    category:Object.keys(CATEGORIES)[0], fields:[],
     x:Math.round((rect.width / 2 - state.view.x) / state.view.scale - NODE_W / 2),
     y:Math.round((rect.height / 2 - state.view.y) / state.view.scale - 48) });
   saveData(); renderNodes(); selectNode(id); showToast('已新增节点 #' + id);
@@ -702,7 +881,15 @@ $('btn-add-node').addEventListener('click', () => {
 viewport.addEventListener('mousedown', ev => {
   if (ev.button !== 0) return;
   if (ev.target !== viewport && ev.target !== world && ev.target !== edgesLayer && ev.target !== nodesLayer) return;
-  if (!state.connectMode) closeInspector();
+  if (!state.connectMode) {
+    /* 连线附近点击吸附选中（容错），不必精准点中线条 */
+    const r = viewport.getBoundingClientRect();
+    const wx = (ev.clientX - r.left - state.view.x) / state.view.scale;
+    const wy = (ev.clientY - r.top - state.view.y) / state.view.scale;
+    const near = nearestEdge(wx, wy, 18 / state.view.scale);
+    if (near) { selectEdge(near.id); return; }
+    closeInspector();
+  }
   const sx = ev.clientX, sy = ev.clientY, ox = state.view.x, oy = state.view.y;
   viewport.style.cursor = 'grabbing';
   const onMove = e => { state.view.x = ox + e.clientX - sx; state.view.y = oy + e.clientY - sy; applyViewTransform(); };
@@ -735,7 +922,7 @@ function fitView() {
 $('btn-fit-view').addEventListener('click', fitView);
 $('btn-reset').addEventListener('click', () =>
   showConfirm('重置为默认', '确定要清空当前修改，恢复生成时的图表吗？', () => {
-    const d = defaultData(); state.nodes = d.nodes; state.edges = d.edges; state.theme = d.theme;
+    const d = defaultData(); state.nodes = d.nodes; state.edges = d.edges; state.theme = d.theme; normalizeAll();
     CATEGORIES = buildCategories(DIAGRAM_DATA); refreshCategoryOptions(); applyTheme();
     closeInspector(); saveData(); renderNodes(); setTimeout(fitView, 60); showToast('已恢复默认'); }));
 function download(name, blob) { const url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -753,7 +940,7 @@ importInput.addEventListener('change', ev => {
   const reader = new FileReader();
   reader.onload = () => { try { const p = JSON.parse(String(reader.result));
     if (!Array.isArray(p.nodes) || !Array.isArray(p.edges)) { showToast('JSON 格式不正确，需包含 nodes 与 edges'); return; }
-    state.nodes = p.nodes; state.edges = p.edges; state.theme = p.theme || 'dots';
+    state.nodes = p.nodes; state.edges = p.edges; state.theme = p.theme || 'dots'; normalizeAll();
     CATEGORIES = buildCategories({ categories:p.categories || {}, nodes:p.nodes });
     refreshCategoryOptions(); applyTheme(); closeInspector(); saveData(); renderNodes();
     setTimeout(fitView, 60); showToast('已导入图表 JSON');
@@ -781,11 +968,13 @@ function buildExportSvg() {
     let y = 48;
     const descLines = wrapText(n.desc, 17).map(ln => { const s = '<text x="14" y="' + y + '" font-family="sans-serif" font-size="11" fill="#64748b">' + escapeHtml(ln) + '</text>'; y += 16; return s; }).join('');
     const noteLines = wrapText(n.note, 19).map(ln => { const s = '<text x="14" y="' + y + '" font-family="sans-serif" font-size="10" font-style="italic" fill="#94a3b8">' + escapeHtml(ln) + '</text>'; y += 14; return s; }).join('');
+    const fieldLines = (n.fields || []).map(f => { const s2 = '<text x="14" y="' + y + '" font-family="sans-serif" font-size="11" fill="#475569">' + escapeHtml((f.label ? f.label + '：' : '') + f.value) + '</text>'; y += 16; return s2; }).join('');
     const linkLine = n.link ? '<text x="14" y="' + y + '" font-family="sans-serif" font-size="10" fill="#2563eb">' + escapeHtml(String(n.link).slice(0, 34)) + '</text>' : '';
     nodes += '<g transform="translate(' + n.x + ',' + n.y + ')"><rect width="' + NODE_W + '" height="' + h + '" rx="12" fill="#fff" stroke="#e2e8f0" stroke-width="1.5"/>' +
       '<rect width="' + NODE_W + '" height="6" rx="3" fill="' + nodeColor(n) + '"/>' +
       '<text x="14" y="28" font-family="sans-serif" font-size="13" font-weight="600" fill="#0f172a">' + escapeHtml(n.title) + '</text>' +
-      descLines + noteLines + linkLine +
+      '<text x="' + (NODE_W - 14) + '" y="28" text-anchor="end" font-family="sans-serif" font-size="10" fill="' + cat.badgeText + '">' + escapeHtml(n.badge || ('#' + n.id)) + '</text>' +
+      descLines + fieldLines + noteLines + linkLine +
       '<rect x="14" y="' + (h - 28) + '" width="92" height="18" rx="9" fill="' + cat.badgeBg + '"/>' +
       '<text x="24" y="' + (h - 15) + '" font-family="sans-serif" font-size="10" font-weight="500" fill="' + cat.badgeText + '">' + escapeHtml(n.owner || cat.label) + '</text>' +
       '<text x="' + (NODE_W - 14) + '" y="' + (h - 15) + '" text-anchor="end" font-family="sans-serif" font-size="10" fill="#94a3b8">' + escapeHtml(cat.label) + '</text></g>'; });
