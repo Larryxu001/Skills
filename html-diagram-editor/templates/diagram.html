@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>交互式图表编辑器</title>
-<!-- html-diagram-editor 模板 v5：真单文件，零外部依赖，离线可用。
+<!-- html-diagram-editor 模板 v6：真单文件，零外部依赖，离线可用。
 数据由 scripts/make_diagram.py 注入下方 DIAGRAM_DATA；也可手动替换。 -->
 <style>
 * { box-sizing:border-box; user-select:none; }
@@ -294,38 +294,152 @@ border:1px solid #e2e8f0; width:100%; max-width:320px; padding:20px; }
 .modal h3 { font-size:14px; font-weight:600; margin:0 0 6px; }
 .modal p { font-size:12px; color:#64748b; margin:0 0 16px; line-height:1.6; }
 .modal-actions { display:flex; justify-content:flex-end; gap:8px; }
+
+/* ===== v6 极简主义：中性灰阶+单一强调色，结构即信息，去装饰 ===== */
+:root{--ink:#1a1d21;--sub:#6b7280;--faint:#9aa1ab;--line:#e7e9ec;--accent:#2563eb;--r:10px;
+--shadow:0 1px 2px rgba(16,24,40,.04),0 10px 28px -14px rgba(16,24,40,.14)}
+body{background:#fbfbfc;color:var(--ink)}
+header{height:48px;background:rgba(255,255,255,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:0 16px}
+.logo{display:none}
+.brand h1{font-size:13.5px;font-weight:600;letter-spacing:0}
+#save-status{font-size:11px;color:var(--faint)}
+.toolbar{gap:2px;overflow:visible}
+.btn{height:30px;padding:0 10px;border-radius:7px;background:transparent;border:none;color:var(--sub);font-size:12.5px;font-weight:500}
+.btn:hover{background:#f0f1f3;color:var(--ink)}
+.btn.primary{background:var(--ink);color:#fff;box-shadow:none}.btn.primary:hover{background:#000}
+.btn.outline{background:transparent;border:none}.btn.outline:hover{background:#f0f1f3}
+.btn.warn:hover{background:#f0f1f3;color:#b45309}
+.btn.active{background:var(--accent);color:#fff}
+.btn.icon-only{width:30px;padding:0}
+.btn:focus-visible,button:focus-visible{outline:2px solid rgba(37,99,235,.45);outline-offset:1px}
+.sep{display:none}
+.theme-picker select{height:30px;border:none;background:transparent;color:var(--sub);font-size:12.5px;border-radius:7px;padding:0 4px}
+.theme-picker select:hover{background:#f0f1f3;color:var(--ink)}
+.overflow-wrap{position:relative}
+.overflow-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:168px;background:#fff;border:1px solid var(--line);
+border-radius:var(--r);box-shadow:var(--shadow);padding:6px;z-index:60;display:flex;flex-direction:column}
+.overflow-menu.hidden{display:none}
+.overflow-menu .btn{justify-content:flex-start;width:100%;height:32px;color:var(--ink)}
+.overflow-menu .menu-sep{height:1px;background:var(--line);margin:5px 4px}
+#connect-banner{background:var(--ink);box-shadow:var(--shadow);font-weight:500;padding:6px 14px}
+.zoombar{bottom:16px;left:16px;background:rgba(255,255,255,.75);backdrop-filter:blur(10px);border:1px solid var(--line);
+border-radius:999px;box-shadow:none;padding:2px;opacity:.55;transition:opacity .15s}
+.zoombar:hover{opacity:1}
+.zoombar button{width:26px;height:26px;color:var(--sub);font-weight:500}
+.zoombar button:hover{background:#f0f1f3;color:var(--ink)}
+#zoom-label{width:42px;color:var(--sub);font-size:11.5px}
+.hintbar{display:none}
+.flow-node{border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 2px rgba(16,24,40,.03);
+transition:border-color .15s,box-shadow .15s}
+.flow-node:hover{border-color:#cfd4da;box-shadow:var(--shadow)}
+.flow-node.dragging{box-shadow:var(--shadow)}
+.flow-node.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.flow-node.connect-source{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.flow-node.drop-target{border-color:#059669;box-shadow:0 0 0 1px #059669}
+.node-bar{height:3px}
+.node-body{padding:16px}
+.node-head{margin-bottom:6px}
+.node-title{font-size:14px;font-weight:600;color:var(--ink);line-height:1.4}
+.node-id{background:transparent!important;color:var(--faint)!important;font-size:11px;font-weight:500;padding:1px 0}
+.node-desc{font-size:12.5px;color:var(--sub);line-height:1.65;margin:0 0 10px}
+.node-note{font-size:11.5px;color:var(--faint);font-style:normal;margin:0 0 10px}
+.node-link{color:var(--accent);font-size:11.5px;margin:0 0 10px}
+.node-owner{background:transparent!important;color:var(--sub)!important;font-size:11px;font-weight:500;padding:0}
+.node-cat{font-size:11px;color:var(--faint)}
+.node-fields{margin:0 0 6px;gap:4px}
+.node-field-row{font-size:11.5px}
+.node-field-label{color:var(--faint);min-width:0}
+.node-field-value{color:#3c434c}
+.edge-label{fill:var(--sub);stroke:#fbfbfc}
+.edge-group:hover .edge-path{filter:none;stroke-width:3px}
+.edge-group.selected .edge-path{filter:none}
+.edge-handle{stroke:var(--accent);stroke-width:2px}
+.edge-handle-halo{fill:rgba(37,99,235,.10)}
+.temp-edge{stroke:var(--accent)}
+aside{width:308px;border-left:1px solid var(--line);box-shadow:none;transition:transform .22s cubic-bezier(.32,.72,.24,1)}
+.inspector-head{padding:16px 20px 12px;border-bottom:none}
+.inspector-head h2{font-size:13.5px;font-weight:600;color:var(--ink)}
+#inspector-id{color:var(--faint);font-family:inherit}
+#btn-close-inspector{background:transparent;color:var(--faint);width:26px;height:26px;border-radius:6px}
+#btn-close-inspector:hover{background:#f0f1f3;color:var(--ink)}
+.inspector-form{padding:4px 20px 20px}
+.field{margin-bottom:16px}
+.field>label{font-size:11px;font-weight:500;color:var(--faint);letter-spacing:0;margin-bottom:2px}
+.field input[type=text],.field textarea,.field select{padding:6px 2px;font-size:13px;background:transparent;
+border:none;border-bottom:1px solid var(--line);border-radius:0;color:var(--ink)}
+.field input[type=text]:hover,.field textarea:hover,.field select:hover{border-color:#cfd4da}
+.field input:focus,.field textarea:focus,.field select:focus{background:transparent;border-color:var(--accent);box-shadow:none;outline:none}
+.field .hint{color:var(--faint);font-size:11px}
+.check-row{font-size:13px;color:#3c434c}.check-row input{accent-color:var(--accent)}
+.prop-item{padding:12px 0;margin:0;background:transparent;border:none;border-bottom:1px solid var(--line);border-radius:0}
+.prop-item:hover{border-color:var(--line)}
+.prop-head{margin-bottom:3px}
+.prop-label{font-size:11px;font-weight:500;color:var(--faint);letter-spacing:0}
+.prop-type{display:none}
+.prop-value{font-size:13px;color:var(--ink);line-height:1.6}
+.prop-value.empty{color:var(--faint)}
+.cf-item{padding:8px 0;margin:0;background:transparent;border:none;border-bottom:1px solid var(--line);border-radius:0}
+.cf-icon-btn{width:24px;height:24px;color:var(--faint);opacity:0;transition:opacity .12s,background .12s,color .12s}
+.prop-item:hover .cf-icon-btn,.cf-item:hover .cf-icon-btn{opacity:1}
+.cf-icon-btn:hover{background:#f0f1f3;color:var(--ink)}
+.cf-edit{padding:12px 0;margin:0;background:transparent;border:none;border-bottom:1px solid var(--accent);border-radius:0;box-shadow:none}
+.cf-edit input,.cf-edit textarea.cf-value,.cf-edit .cf-type{padding:6px 2px;background:transparent;border:none;
+border-bottom:1px solid var(--line);border-radius:0}
+.cf-edit input:focus,.cf-edit textarea.cf-value:focus{background:transparent;border-color:var(--accent);box-shadow:none;outline:none}
+.cf-confirm,.cf-cancel{height:28px;border-radius:7px}
+.cf-confirm{background:var(--ink)}.cf-confirm:hover{background:#000}
+.cf-cancel{background:transparent;color:var(--sub)}.cf-cancel:hover{background:#f0f1f3}
+.add-prop{padding:16px 0 0;border:none;background:transparent}
+.add-prop select,.add-prop input{padding:6px 2px;background:transparent;border:none;border-bottom:1px solid var(--line);border-radius:0}
+.add-prop select:focus,.add-prop input:focus{border-color:var(--accent);box-shadow:none;outline:none}
+.props-empty{color:var(--faint)}
+.color-btn{height:34px;padding:0 2px;background:transparent;border:none;border-bottom:1px solid var(--line);border-radius:0;color:#3c434c}
+.color-btn:hover{border-color:#cfd4da}
+.color-btn .cur-swatch{width:18px;height:18px;border-radius:4px}
+.danger-zone{border-top:none;padding-top:16px}
+.btn-danger{background:transparent;color:#c2413a;padding:8px 0;justify-content:flex-start;font-size:12.5px}
+.btn-danger:hover{background:transparent;color:#a93226;text-decoration:underline}
+.btn-block{justify-content:flex-start;padding:8px 0}
+#toast{background:var(--ink);border-radius:8px;box-shadow:var(--shadow);padding:8px 14px}
+#modal-overlay{background:rgba(20,22,26,.28)}
+.modal{border-radius:var(--r);box-shadow:var(--shadow);border-color:var(--line)}
+.modal p{color:var(--sub)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header>
 <div class="brand">
-<div class="logo" id="logo-letter">图</div>
+<span id="logo-letter" class="hidden"></span>
 <div style="min-width:0">
 <h1 id="diagram-title">交互式图表</h1>
-<p id="save-status">已自动保存至本地</p>
+<p id="save-status" class="hidden">已保存</p>
 </div>
 </div>
 <div class="toolbar">
-<button id="btn-add-node" class="btn primary"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新增节点</button>
-<button id="btn-connect-mode" class="btn" title="点击后依次点击源节点和目标节点即可连线"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>连线模式</button>
-<label class="theme-picker">主题
-<select id="theme-select" title="切换画布背景主题">
-<option value="dots">浅色点阵</option>
+<button id="btn-add-node" class="btn primary"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>节点</button>
+<button id="btn-connect-mode" class="btn" title="连线：依次点击源节点和目标节点"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>连线</button>
+<select id="theme-select" class="theme-picker" title="背景主题" style="height:30px;border:none;background:transparent;color:#6b7280;font-size:12.5px;border-radius:7px;padding:0 4px;cursor:pointer">
+<option value="dots">点阵</option>
 <option value="white">纯白</option>
-<option value="grid">方格纸</option>
+<option value="grid">方格</option>
 <option value="warm">暖纸</option>
-<option value="blueprint">浅蓝蓝图</option>
+<option value="blueprint">蓝图</option>
 <option value="dark">深色</option>
-</select></label>
-<div class="sep"></div>
-<button id="btn-fit-view" class="btn" title="重置视角并居中显示">居中适应</button>
-<button id="btn-reset" class="btn warn">重置默认</button>
-<div class="sep"></div>
-<button id="btn-export-json" class="btn outline">导出 JSON</button>
-<button id="btn-import-json" class="btn outline">导入 JSON</button>
+</select>
+<div class="overflow-wrap">
+<button id="btn-overflow" class="btn icon-only" title="更多" aria-label="更多"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+<div id="overflow-menu" class="overflow-menu hidden">
+<button id="btn-fit-view" class="btn">居中适应</button>
+<button id="btn-export-png" class="btn">导出 PNG</button>
+<button id="btn-export-svg" class="btn">导出 SVG</button>
+<button id="btn-export-json" class="btn">导出 JSON</button>
+<button id="btn-import-json" class="btn">导入 JSON</button>
 <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" />
-<button id="btn-export-svg" class="btn outline">导出 SVG</button>
-<button id="btn-export-png" class="btn outline">导出 PNG</button>
+<div class="menu-sep"></div>
+<button id="btn-reset" class="btn warn">重置默认</button>
+</div>
+</div>
 </div>
 </header>
 
@@ -335,7 +449,6 @@ border:1px solid #e2e8f0; width:100%; max-width:320px; padding:20px; }
 <div class="zoombar">
 <button id="btn-zoom-out">-</button><span id="zoom-label">100%</span><button id="btn-zoom-in">+</button>
 </div>
-<div class="hintbar"><span>拖拽节点移动</span><span>•</span><span>点节点/连线编辑</span><span>•</span><span>拖端点沿边框定位/改接</span><span>•</span><span>滚轮缩放 / 拖空白平移</span></div>
 <div id="canvas-world">
 <svg id="edges-layer"><defs></defs></svg>
 <div id="nodes-layer"></div>
@@ -368,10 +481,9 @@ border:1px solid #e2e8f0; width:100%; max-width:320px; padding:20px; }
 <input id="add-prop-name" type="text" placeholder="属性名称，如副标题" />
 </div>
 <button type="button" id="btn-add-prop" class="btn outline btn-block"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新增属性</button>
-<div class="hint" style="font-size:11px;color:#94a3b8;margin-top:6px;line-height:1.5">所有属性同等地位：可编辑、删除、排序；新增后成为独立属性字段。</div>
 </div>
 <div class="danger-zone" style="margin-top:18px">
-<button id="btn-delete-node" class="btn-danger">删除此节点及关联连线</button>
+<button id="btn-delete-node" class="btn-danger">删除节点</button>
 </div>
 </div>
 
@@ -379,7 +491,6 @@ border:1px solid #e2e8f0; width:100%; max-width:320px; padding:20px; }
 <div class="field"><label>连线标签</label><input id="field-edge-label" type="text" placeholder="例如：是 / 否 / 通过" /></div>
 <div class="field"><label>连线颜色</label>
 <button type="button" class="color-btn" id="btn-edge-color"><span class="cur-swatch"></span><span class="cur-hex"></span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
-<div class="hint">Automatic = 默认灰。拖端点可沿节点边框任意定位。</div>
 </div>
 <div class="field"><label>线型与粗细</label>
 <div class="row">
@@ -396,10 +507,10 @@ border:1px solid #e2e8f0; width:100%; max-width:320px; padding:20px; }
 </select>
 </div></div>
 <div class="field"><label class="check-row"><input id="field-edge-arrow" type="checkbox" checked />显示箭头</label>
-<div class="hint">拖拽连线两端的圆点，可改接到其他节点。</div></div>
+</div>
 <div class="danger-zone">
-<button id="btn-edge-reverse" class="btn outline btn-block"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h13M13 3l4 4-4 4M20 17H7M11 13l-4 4 4 4"/></svg>反向（交换源/目标）</button>
-<button id="btn-delete-edge" class="btn-danger">删除此连线</button>
+<button id="btn-edge-reverse" class="btn outline btn-block"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h13M13 3l4 4-4 4M20 17H7M11 13l-4 4 4 4"/></svg>反向</button>
+<button id="btn-delete-edge" class="btn-danger">删除连线</button>
 </div>
 </div>
 </aside>
@@ -1443,6 +1554,13 @@ $('btn-export-png').addEventListener('click', () => {
   img.src = url;
 });
 window.addEventListener('load', () => {
+
+/* v6 溢出菜单 */
+(function(){ const b=$('btn-overflow'), m=$('overflow-menu'); if(!b||!m) return;
+  b.addEventListener('click', ev=>{ ev.stopPropagation(); m.classList.toggle('hidden'); });
+  document.addEventListener('click', ev=>{ if(!m.contains(ev.target)) m.classList.add('hidden'); });
+  m.querySelectorAll('button').forEach(x=>x.addEventListener('click',()=>m.classList.add('hidden')));
+})();
   loadData(); refreshCategoryOptions(); applyTheme(); renderNodes(); setTimeout(fitView, 80);
 });
 </script>
