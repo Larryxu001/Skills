@@ -487,6 +487,9 @@ filter:drop-shadow(0 1px 2px rgba(16,24,40,.05));transition:stroke .15s}
 .flow-node.custom-size{display:flex;align-items:center}
 .flow-node.custom-size .node-body{width:100%;max-height:100%;overflow:hidden}
 header{height:60px;padding:0 18px}.brand h1{font-size:14px;line-height:1.35}#save-status{margin-top:2px;line-height:1.4}
+/* ===== 撤销/重做（Excel 前一步/后一步） ===== */
+.history-btns{display:flex;gap:2px;margin-left:6px;flex-shrink:0}
+.btn:disabled{opacity:.32;cursor:default;pointer-events:none}
 </style>
 </head>
 <body>
@@ -496,6 +499,10 @@ header{height:60px;padding:0 18px}.brand h1{font-size:14px;line-height:1.35}#sav
 <div style="min-width:0">
 <h1 id="diagram-title" contenteditable="true" spellcheck="false" title="点击修改图表标题"></h1>
 <p id="save-status"></p>
+</div>
+<div class="history-btns">
+<button id="btn-undo" class="btn icon-only" title="撤销 (Ctrl+Z)" aria-label="撤销" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5L4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+<button id="btn-redo" class="btn icon-only" title="重做 (Ctrl+Y)" aria-label="重做" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 5l4 4-4 4"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
 </div>
 </div>
 <div class="toolbar">
@@ -788,7 +795,72 @@ function saveData() {
     clearTimeout(saveFlashTimer);
     saveFlashTimer = setTimeout(() => saveStatus.classList.remove('flash'), 900);
   } catch (e) { saveStatus.textContent = '本地保存失败'; }
+  if (historyReady && !historyRestoring) commitHistory();
 }
+/* ===== 撤销/重做：每次保存提交状态快照（上限 50 步），覆盖全部操作 ===== */
+const HISTORY_LIMIT = 50;
+let undoStack = [], redoStack = [], lastSnapshot = null, lastCommitAt = 0;
+let historyReady = false, historyRestoring = false;
+function snapshotState() {
+  return JSON.stringify({ title:state.title, nodes:state.nodes, edges:state.edges,
+    categories:CATEGORIES, theme:state.theme, badgeSeq:state.badgeSeq });
+}
+function updateHistoryButtons() {
+  $('btn-undo').disabled = !undoStack.length;
+  $('btn-redo').disabled = !redoStack.length;
+}
+function commitHistory() {
+  const snap = snapshotState();
+  if (snap === lastSnapshot) return;
+  const ae = document.activeElement;
+  const typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable);
+  const now = Date.now();
+  /* 连续打字合并为一步：900ms 内的输入不新增历史步 */
+  if (!(typing && now - lastCommitAt < 900 && undoStack.length)) {
+    if (lastSnapshot != null) undoStack.push(lastSnapshot);
+    if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+  }
+  redoStack = [];
+  lastSnapshot = snap; lastCommitAt = now;
+  updateHistoryButtons();
+}
+function restoreSnapshot(snap) {
+  const p = JSON.parse(snap);
+  historyRestoring = true;
+  state.title = p.title || TITLE; state.nodes = p.nodes || []; state.edges = p.edges || [];
+  state.theme = p.theme || 'dots'; state.badgeSeq = p.badgeSeq || 0;
+  CATEGORIES = buildCategories({ categories:p.categories || {}, nodes:state.nodes });
+  normalizeAll(); applyTitle(); applyTheme(); refreshCategoryOptions();
+  propDraft = null;
+  renderNodes();
+  const node = state.nodes.find(n => String(n.id) === String(state.selectedNodeId));
+  const edge = state.edges.find(e => e.id === state.selectedEdgeId);
+  if (node) selectNode(node.id);
+  else if (edge) selectEdge(edge.id);
+  else closeInspector();
+  lastSnapshot = snap;
+  saveData(); /* 持久化恢复后的状态（historyRestoring 期间不入栈） */
+  historyRestoring = false;
+  updateHistoryButtons();
+}
+function undo() {
+  if (!undoStack.length) return;
+  redoStack.push(lastSnapshot);
+  restoreSnapshot(undoStack.pop());
+}
+function redo() {
+  if (!redoStack.length) return;
+  undoStack.push(lastSnapshot);
+  restoreSnapshot(redoStack.pop());
+}
+$('btn-undo').addEventListener('click', undo);
+$('btn-redo').addEventListener('click', redo);
+window.addEventListener('keydown', ev => {
+  if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+  const k = String(ev.key || '').toLowerCase();
+  if (k === 'z' && !ev.shiftKey) { ev.preventDefault(); undo(); }
+  else if ((k === 'z' && ev.shiftKey) || k === 'y') { ev.preventDefault(); redo(); }
+});
 function applyTitle() {
   document.title = state.title + ' - 交互式编辑器';
   $('diagram-title').textContent = state.title;
@@ -1829,7 +1901,7 @@ window.addEventListener('load', () => {
   document.addEventListener('click', ev=>{ if(!m.contains(ev.target)) m.classList.add('hidden'); });
   m.querySelectorAll('button').forEach(x=>x.addEventListener('click',()=>m.classList.add('hidden')));
 })();
-  loadData(); applyTitle(); saveStatus.textContent = new Date().toLocaleTimeString('zh-CN', { hour12:false, hour:'2-digit', minute:'2-digit' }) + ' 已保存'; refreshCategoryOptions(); applyTheme(); renderNodes(); setTimeout(fitView, 80);
+  loadData(); applyTitle(); lastSnapshot = snapshotState(); historyReady = true; updateHistoryButtons(); saveStatus.textContent = new Date().toLocaleTimeString('zh-CN', { hour12:false, hour:'2-digit', minute:'2-digit' }) + ' 已保存'; refreshCategoryOptions(); applyTheme(); renderNodes(); setTimeout(fitView, 80);
 });
 </script>
 </body>
