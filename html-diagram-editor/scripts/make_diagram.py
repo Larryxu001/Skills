@@ -13,9 +13,11 @@
                        "props": [{"key": "title", "label": "标题", "type": "title", "value": "..."},
                                  {"label": "副标题", "type": "text", "value": "..."}]}],  # v5 统一属性数组
             # 旧格式仍兼容并自动迁移为 props: title/badge/desc/owner/category/color/link/note/fields
-            "edges": [{"from": "1", "to": "2", "label": "是",               # label 可选
+            "edges": [{"from": "1", "to": "2",                              # 无连线标签(旧 label 自动忽略)
                        "color": "#dc2626", "style": "solid|dashed|dotted", # 可选
-                       "width": 2, "arrow": true}]}                        # 可选
+                       "width": 2, "arrow": true}],                        # 可选
+            "texts": [{"id": "t1", "text": "通过", "x": 360, "y": 180,      # 可选画布文字标注
+                       "fontSize": 14, "color": "#1a1d21"}]}               # fontSize/color 可选
 无坐标时自动布局: flowchart/org 按最长路径分层(左→右), mindmap 按树形(根在左),
 graph 按分层; 已给坐标的节点保留原位(全给则不布局)。
 """
@@ -162,7 +164,25 @@ def main():
     for e in edges:
         e["from"], e["to"] = str(e["from"]), str(e["to"])
         e.setdefault("id", f"e{e['from']}-{e['to']}")
+        e.pop("label", None)  # 连线标签已取消，旧数据忽略；标注改用 texts
     data["edges"] = edges
+    texts, seen_t = [], set()
+    for i, t in enumerate(data.get("texts") or [], 1):
+        if not isinstance(t, dict) or not str(t.get("text") or "").strip():
+            continue
+        tid = str(t.get("id") or f"t{i}")
+        if tid in seen_t: tid = f"t{i}-{len(seen_t)}"
+        seen_t.add(tid)
+        item = {"id": tid, "text": str(t["text"]),
+                "x": round(float(t.get("x") or 0)), "y": round(float(t.get("y") or 0))}
+        try:
+            if float(t.get("fontSize") or 0) > 0: item["fontSize"] = round(float(t["fontSize"]))
+        except (TypeError, ValueError): pass
+        import re as _re
+        if _re.fullmatch(r"#[0-9a-fA-F]{6}", str(t.get("color") or "")):
+            item["color"] = str(t["color"]).lower()
+        texts.append(item)
+    data["texts"] = texts
     data.setdefault("title", "交互式图表"); data.setdefault("type", "flowchart")
     if data.get("theme") not in ("dots","white","grid","warm","blueprint","dark"): data["theme"]="dots"
     if not all("x" in n and "y" in n for n in nodes):
@@ -176,7 +196,7 @@ def main():
     html = head + payload + ";" + tail
     out = Path(a.output) if a.output else Path(a.input).with_suffix(".html")
     out.write_text(html, encoding="utf-8")
-    print(f"已生成 {out}（{len(nodes)} 节点 / {len(edges)} 连线 / {len(html.encode())} 字节）")
+    print(f"已生成 {out}（{len(nodes)} 节点 / {len(edges)} 连线 / {len(texts)} 文字 / {len(html.encode())} 字节）")
 
 if __name__ == "__main__":
     main()
