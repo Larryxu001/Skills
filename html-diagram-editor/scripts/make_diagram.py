@@ -7,6 +7,7 @@
             "theme": "dots|white|grid|warm|blueprint|dark",                # 可选,默认 dots
             "categories": {"键": {"label": "中文名", "bar": "#2563eb"}},   # 可选
             "nodes": [{"id": "1", "x": 40, "y": 200,                      # x/y 可选
+                       "shape": "rect|rounded|square|diamond|circle|ellipse|hexagon",  # 可选,默认 rect
                        "props": [{"key": "title", "label": "标题", "type": "title", "value": "..."},
                                  {"label": "副标题", "type": "text", "value": "..."}]}],  # v5 统一属性数组
             # 旧格式仍兼容并自动迁移为 props: title/badge/desc/owner/category/color/link/note/fields
@@ -128,6 +129,8 @@ def main():
     if len(set(ids)) != len(ids): sys.exit("错误: 节点 id 重复")
     for seq, (n, i) in enumerate(zip(nodes, ids), 1):
         n["id"] = i
+        if n.get("shape") not in ("rect","rounded","square","diamond","circle","ellipse","hexagon"):
+            n["shape"] = "rect"
         normalize_props(n, seq)  # 统一 props；标号默认按创建先后自动 #1、#2…
     idset = set(ids)
     edges = [e for e in edges if str(e.get("from")) in idset and str(e.get("to")) in idset]
