@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>交互式图表编辑器</title>
-<!-- html-diagram-editor 模板 v8：真单文件，零外部依赖，离线可用。
+<!-- html-diagram-editor 模板 v11：真单文件，零外部依赖，离线可用。
 数据由 scripts/make_diagram.py 注入下方 DIAGRAM_DATA；也可手动替换。 -->
 <style>
 * { box-sizing:border-box; user-select:none; }
@@ -529,6 +529,54 @@ justify-content:center;padding:0;box-shadow:0 1px 3px rgba(16,24,40,.12)}
 #canvas-viewport.theme-dark .canvas-text.editing{color:var(--ink)}
 #canvas-viewport.text-mode{cursor:text}
 #canvas-viewport.text-mode .flow-node{cursor:text}
+
+/* ===== v11 商用终抛光：极简克制，结构即信息 ===== */
+:root{--ease:cubic-bezier(.32,.72,.24,1);--dur:.18s}
+::selection{background:rgba(37,99,235,.18)}
+header{box-shadow:0 1px 0 rgba(16,24,40,.02)}
+.btn{transition:background var(--dur) var(--ease),color var(--dur) var(--ease),transform .06s}
+.btn:active{transform:scale(.97)}
+.btn.active{background:#eceef1;color:var(--ink);box-shadow:inset 0 0 0 1px #d8dce1}
+.btn.primary{background:var(--ink)} .btn.primary:hover{background:#000}
+#connect-banner{animation:banner-in .22s var(--ease);font-size:12px;letter-spacing:.01em}
+@keyframes banner-in{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
+.tool-pop,.overflow-menu{animation:pop-in .16s var(--ease);transform-origin:top center}
+.overflow-menu{transform-origin:top right}
+@keyframes pop-in{from{opacity:0;transform:translate(-50%,-4px) scale(.98)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+.overflow-menu{animation-name:menu-in}
+@keyframes menu-in{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+.flow-node .shape-outline{stroke:#e2e5ea;transition:stroke var(--dur) var(--ease),filter var(--dur) var(--ease)}
+.flow-node:hover .shape-outline{stroke:#c9cfd7;filter:drop-shadow(0 6px 16px rgba(16,24,40,.09))}
+.flow-node.dragging .shape-outline{filter:drop-shadow(0 14px 28px rgba(16,24,40,.16))}
+.node-title{font-size:14.5px;letter-spacing:.005em}
+.edge-path{stroke-linecap:round}
+aside{background:rgba(255,255,255,.97);backdrop-filter:blur(14px);box-shadow:-16px 0 40px -18px rgba(16,24,40,.18)}
+.zoombar{opacity:.8;cursor:default}
+#zoom-label{cursor:pointer} #zoom-label:hover{color:var(--ink)}
+.canvas-text{width:max-content;min-width:36px}
+.canvas-text-content:empty::before{content:'输入文字';color:var(--faint);pointer-events:none}
+.canvas-text-delete{display:none!important}
+.canvas-text.editing{box-shadow:0 4px 16px -6px rgba(16,24,40,.14)}
+.snap-guide{position:absolute;background:var(--accent);opacity:.55;pointer-events:none;z-index:24}
+.snap-guide.v{width:1px;top:-4000px;height:8000px}
+.snap-guide.h{height:1px;left:-4000px;width:8000px}
+#empty-state{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:8;pointer-events:none}
+#empty-state.show{display:flex}
+.empty-card{text-align:center;pointer-events:auto;animation:banner-in .3s var(--ease)}
+.empty-card h3{margin:0 0 6px;font-size:16px;font-weight:600;color:var(--ink);letter-spacing:.01em}
+.empty-card p{margin:0 0 18px;font-size:12.5px;color:var(--sub);line-height:1.7}
+.empty-card .row{display:flex;gap:8px;justify-content:center}
+.empty-card .btn{height:34px;padding:0 16px;border:1px solid var(--line);background:#fff}
+.empty-card .btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+#toast{bottom:28px;border-radius:999px;font-size:12.5px;letter-spacing:.01em}
+@media (max-width:760px){
+  header{padding:0 10px} .brand h1{max-width:30vw}
+  .toolbar{overflow-x:auto;scrollbar-width:none} .toolbar::-webkit-scrollbar{display:none}
+  aside{width:min(88vw,320px)}
+  .zoombar{bottom:12px;left:12px}
+}
+@media print{header,aside,.zoombar,#connect-banner,#toast,#empty-state{display:none!important}
+  body{overflow:visible} #canvas-viewport{overflow:visible}}
 </style>
 </head>
 <body>
@@ -1282,18 +1330,24 @@ function renderNodes() {
       a.addEventListener('mousedown', ev => ev.stopPropagation()));
     el.addEventListener('mousedown', ev => {
       if (ev.button !== 0) return; ev.stopPropagation();
+      if (state.textMode) { ev.preventDefault(); const r = viewport.getBoundingClientRect();
+        setTextMode(false);
+        createTextAt((ev.clientX - r.left - state.view.x) / state.view.scale,
+                     (ev.clientY - r.top - state.view.y) / state.view.scale); return; }
       if (state.handMode) setHandMode(false);
       if (state.placeShape) setPlaceMode(null);
-      if (state.textMode) setTextMode(false);
       if (state.connectMode) { handleConnectClick(node.id); return; }
       selectNode(node.id);
       const sx = ev.clientX, sy = ev.clientY, nx = node.x, ny = node.y; let moved = false;
       el.classList.add('dragging');
       const onMove = e => { const dx = (e.clientX - sx) / state.view.scale, dy = (e.clientY - sy) / state.view.scale;
         if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
-        node.x = Math.round(nx + dx); node.y = Math.round(ny + dy);
+        let px = Math.round(nx + dx), py = Math.round(ny + dy);
+        if (window.__snapNode) { const sn = window.__snapNode(node, px, py); px = sn.x; py = sn.y; }
+        node.x = px; node.y = py;
         el.style.left = node.x + 'px'; el.style.top = node.y + 'px'; renderEdges(); };
       const onUp = () => { el.classList.remove('dragging');
+        if (window.__clearGuides) window.__clearGuides();
         window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp);
         if (moved) saveData(); };
       window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
@@ -1320,12 +1374,7 @@ function renderTexts() {
     const content = document.createElement('div');
     content.className = 'canvas-text-content';
     content.textContent = item.text;
-    const del = document.createElement('button');
-    del.type = 'button'; del.className = 'canvas-text-delete'; del.textContent = '×';
-    del.title = '删除文字'; del.setAttribute('aria-label', '删除文字');
-    del.addEventListener('mousedown', ev => ev.stopPropagation());
-    del.addEventListener('click', ev => { ev.stopPropagation(); deleteText(item.id); });
-    el.appendChild(content); el.appendChild(del);
+    el.appendChild(content);
     el.addEventListener('mousedown', ev => {
       if (ev.button !== 0 || el.classList.contains('editing')) return;
       ev.stopPropagation();
@@ -1350,7 +1399,10 @@ function selectText(id) {
   state.selectedTextId = id; state.selectedNodeId = null; state.selectedEdgeId = null;
   inspector.classList.remove('open');
   document.querySelectorAll('.flow-node.selected').forEach(el => el.classList.remove('selected'));
-  renderTexts(); renderEdges();
+  /* 不重建文字元素，否则 mousedown 后元素被换掉、dblclick 落空无法双击编辑 */
+  document.querySelectorAll('.canvas-text').forEach(el =>
+    el.classList.toggle('selected', el.id === 'text-' + id));
+  renderEdges();
 }
 function clearTextSelection() {
   if (!state.selectedTextId) return;
@@ -1370,10 +1422,15 @@ function startTextEdit(id) {
   const content = el.querySelector('.canvas-text-content');
   const before = item.text;
   el.classList.add('editing');
-  content.contentEditable = 'true'; content.spellcheck = false; content.focus();
-  const range = document.createRange(); range.selectNodeContents(content);
-  const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
-  let done = false;
+  content.contentEditable = 'true'; content.spellcheck = false;
+  let done = false, armed = false;
+  /* mousedown 中同步 focus 会被浏览器默认焦点行为冲掉，延后到事件结束再聚焦 */
+  requestAnimationFrame(() => setTimeout(() => {
+    if (done) return;
+    content.focus(); armed = true;
+    const range = document.createRange(); range.selectNodeContents(content);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+  }, 0));
   const finish = save => {
     if (done) return; done = true;
     const value = (content.innerText != null ? content.innerText : content.textContent).replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
@@ -1383,7 +1440,7 @@ function startTextEdit(id) {
     if (value !== before) { item.text = value; saveData(); }
     renderTexts();
   };
-  content.addEventListener('blur', () => finish(true));
+  content.addEventListener('blur', () => { if (armed) finish(true); });
   content.addEventListener('keydown', ev => {
     ev.stopPropagation();
     if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); content.blur(); }
@@ -1397,7 +1454,7 @@ function startTextEdit(id) {
 }
 function createTextAt(wx, wy) {
   const item = { id:'t' + Date.now().toString(36) + (++textSeq).toString(36),
-    text:'文字', x:Math.round(wx), y:Math.round(wy) };
+    text:'', x:Math.round(wx), y:Math.round(wy) };
   state.texts.push(item);
   saveData(); renderTexts();
   startTextEdit(item.id);
@@ -1420,12 +1477,7 @@ function closeInspector() {
 }
 $('btn-close-inspector').addEventListener('click', closeInspector);
 window.addEventListener('keydown', ev => { if (ev.key === 'Escape') { closeInspector(); setConnectMode(false); setHandMode(false); setPlaceMode(null); setTextMode(false); closeToolPops(); } });
-window.addEventListener('keydown', ev => {
-  if ((ev.key !== 'Delete' && ev.key !== 'Backspace') || !state.selectedTextId) return;
-  const ae = document.activeElement;
-  if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable)) return;
-  ev.preventDefault(); deleteText(state.selectedTextId);
-});
+/* 文字删除：双击编辑删光内容即自动消失，无 × 入口 */
 
 function selectNode(id) {
   if (String(state.selectedNodeId) !== String(id)) propDraft = null;
@@ -1972,7 +2024,7 @@ viewport.addEventListener('mousedown', ev => {
   const r = viewport.getBoundingClientRect();
   const wx = (ev.clientX - r.left - state.view.x) / state.view.scale;
   const wy = (ev.clientY - r.top - state.view.y) / state.view.scale;
-  if (state.textMode) { setTextMode(false); createTextAt(wx, wy); return; }
+  if (state.textMode) { ev.preventDefault(); setTextMode(false); createTextAt(wx, wy); return; }
   if (state.placeShape) {
     /* 按下拖拽画出节点大小（实时预览轮廓），松开生成；单击/拖太小用默认尺寸 */
     const sh = state.placeShape, sx = wx, sy = wy;
@@ -2043,10 +2095,10 @@ function fitView() {
     minX = Math.min(minX, t.x); minY = Math.min(minY, t.y);
     maxX = Math.max(maxX, t.x + w); maxY = Math.max(maxY, t.y + lines.length * ((t.fontSize || 14) * 1.5)); });
   const rect = viewport.getBoundingClientRect(), pad = 60;
-  const scale = Math.min(1, rect.width / (maxX - minX + pad * 2), rect.height / (maxY - minY + pad * 2));
+  const scale = Math.min(1.2, rect.width / (maxX - minX + pad * 2), rect.height / (maxY - minY + pad * 2));
   state.view.scale = Math.max(0.3, scale);
   state.view.x = (rect.width - (maxX - minX) * state.view.scale) / 2 - minX * state.view.scale;
-  state.view.y = Math.max(24, (rect.height - (maxY - minY) * state.view.scale) / 2 - minY * state.view.scale);
+  state.view.y = (rect.height - (maxY - minY) * state.view.scale) / 2 - minY * state.view.scale;
   applyViewTransform();
 }
 $('btn-fit-view').addEventListener('click', fitView);
@@ -2177,6 +2229,121 @@ window.addEventListener('load', () => {
 })();
   loadData(); applyTitle(); lastSnapshot = snapshotState(); historyReady = true; updateHistoryButtons(); saveStatus.textContent = new Date().toLocaleTimeString('zh-CN', { hour12:false, hour:'2-digit', minute:'2-digit' }) + ' 已保存'; refreshCategoryOptions(); applyTheme(); setHandMode(true); renderNodes(); renderTexts(); setTimeout(fitView, 80);
 });
+</script>
+
+<script>
+'use strict';
+/* ===== v11：对齐吸附参考线 / 空状态 / 快捷键 ===== */
+(function(){
+  const worldEl = document.getElementById('canvas-world');
+  let guides = [];
+  window.__clearGuides = function(){ guides.forEach(g => g.remove()); guides = []; };
+  function drawGuide(vertical, pos){
+    const g = document.createElement('div');
+    g.className = 'snap-guide ' + (vertical ? 'v' : 'h');
+    if (vertical) g.style.left = pos + 'px'; else g.style.top = pos + 'px';
+    worldEl.appendChild(g); guides.push(g);
+  }
+  window.__snapNode = function(node, px, py){
+    window.__clearGuides();
+    const th = 6 / state.view.scale, w = nodeW(node), h = nodeH(node);
+    let bestX = null, bestY = null;
+    state.nodes.forEach(o => {
+      if (String(o.id) === String(node.id)) return;
+      const ow = nodeW(o), oh = nodeH(o);
+      [o.x, o.x + ow/2, o.x + ow].forEach(tx => {
+        [px, px + w/2, px + w].forEach((cx, i) => {
+          const d = tx - cx;
+          if (Math.abs(d) <= th && (!bestX || Math.abs(d) < Math.abs(bestX.d)))
+            bestX = { d:d, line:tx, off:[0, w/2, w][i] };
+        });
+      });
+      [o.y, o.y + oh/2, o.y + oh].forEach(ty => {
+        [py, py + h/2, py + h].forEach((cy, i) => {
+          const d = ty - cy;
+          if (Math.abs(d) <= th && (!bestY || Math.abs(d) < Math.abs(bestY.d)))
+            bestY = { d:d, line:ty, off:[0, h/2, h][i] };
+        });
+      });
+    });
+    if (bestX) { px = Math.round(bestX.line - bestX.off); drawGuide(true, bestX.line); }
+    if (bestY) { py = Math.round(bestY.line - bestY.off); drawGuide(false, bestY.line); }
+    return { x:px, y:py };
+  };
+  /* 空状态引导 */
+  const vp = document.getElementById('canvas-viewport');
+  const empty = document.createElement('div');
+  empty.id = 'empty-state';
+  empty.innerHTML = '<div class="empty-card"><h3>从第一个节点开始</h3>' +
+    '<p>选一个形状放到画布上，或先写一句文字。<br>所有修改都会自动保存。</p>' +
+    '<div class="row"><button class="btn primary" id="empty-add-node">新增节点</button>' +
+    '<button class="btn" id="empty-add-text">添加文字</button></div></div>';
+  vp.appendChild(empty);
+  empty.querySelector('#empty-add-node').addEventListener('click', () =>
+    document.getElementById('btn-add-node').click());
+  empty.querySelector('#empty-add-text').addEventListener('click', () => setTextMode(true));
+  function updateEmpty(){
+    empty.classList.toggle('show', !state.nodes.length && !state.texts.length);
+  }
+  const _renderNodes = renderNodes, _renderTexts = renderTexts;
+  renderNodes = function(){ _renderNodes(); updateEmpty(); };
+  renderTexts = function(){ _renderTexts(); updateEmpty(); };
+  document.getElementById('zoom-label').title = '点击居中适应';
+  document.getElementById('zoom-label').addEventListener('click', () => fitView());
+  /* 快捷键：删除 / 复制 / 适配 / 工具 / 微调 */
+  function editingTarget(ev){
+    const ae = document.activeElement;
+    return ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' ||
+      ae.tagName === 'SELECT' || ae.isContentEditable);
+  }
+  window.addEventListener('keydown', ev => {
+    if (editingTarget(ev)) return;
+    const mod = ev.ctrlKey || ev.metaKey;
+    if (mod && String(ev.key).toLowerCase() === 'd') {
+      const n = state.nodes.find(x => String(x.id) === String(state.selectedNodeId));
+      if (!n) return;
+      ev.preventDefault();
+      const copy = JSON.parse(JSON.stringify(n));
+      copy.id = String(state.nodes.reduce((m, x) => Math.max(m, parseInt(x.id, 10) || 0), 0) + 1);
+      copy.x += 28; copy.y += 28;
+      const badge = (copy.props || []).find(pr => pr.type === 'badge');
+      if (badge) badge.value = '#' + (++state.badgeSeq);
+      state.nodes.push(copy); saveData(); renderNodes(); selectNode(copy.id);
+      showToast('已复制节点（Ctrl+Z 可撤销）');
+      return;
+    }
+    if (mod || ev.altKey) return;
+    if (ev.key === 'Delete' || ev.key === 'Backspace') {
+      if (state.selectedNodeId != null) {
+        ev.preventDefault();
+        const id = state.selectedNodeId;
+        state.nodes = state.nodes.filter(x => String(x.id) !== String(id));
+        state.edges = state.edges.filter(e => String(e.from) !== String(id) && String(e.to) !== String(id));
+        closeInspector(); saveData(); renderNodes(); showToast('已删除节点（Ctrl+Z 可撤销）');
+      } else if (state.selectedEdgeId != null) {
+        ev.preventDefault();
+        state.edges = state.edges.filter(e => e.id !== state.selectedEdgeId);
+        closeInspector(); saveData(); renderEdges(); showToast('已删除连线（Ctrl+Z 可撤销）');
+      }
+      return;
+    }
+    const k = String(ev.key).toLowerCase();
+    if (k === 'f') fitView();
+    else if (k === 'h') setHandMode(!state.handMode);
+    else if (k === 't') setTextMode(!state.textMode);
+    else if (ev.key.indexOf('Arrow') === 0 && state.selectedNodeId != null) {
+      const n = state.nodes.find(x => String(x.id) === String(state.selectedNodeId));
+      if (!n) return;
+      ev.preventDefault();
+      const step = ev.shiftKey ? 10 : 1;
+      if (ev.key === 'ArrowLeft') n.x -= step;
+      if (ev.key === 'ArrowRight') n.x += step;
+      if (ev.key === 'ArrowUp') n.y -= step;
+      if (ev.key === 'ArrowDown') n.y += step;
+      renderNodes(); saveData();
+    }
+  });
+})();
 </script>
 </body>
 </html>
