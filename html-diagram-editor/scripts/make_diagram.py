@@ -90,9 +90,9 @@ def main():
     if not nodes: sys.exit("错误: nodes 为空")
     ids = [str(n.get("id", i + 1)) for i, n in enumerate(nodes)]
     if len(set(ids)) != len(ids): sys.exit("错误: 节点 id 重复")
-    for n, i in zip(nodes, ids):
+    for seq, (n, i) in enumerate(zip(nodes, ids), 1):
         n["id"] = i; n.setdefault("title", "未命名节点")
-        n.setdefault("badge", "#" + i)
+        n.setdefault("badge", f"#{seq}")  # 标号按创建先后自动 #1、#2…，可手动改
         if not isinstance(n.get("fields"), list): n["fields"] = []
         n["fields"] = [{"label": str(f.get("label", "")), "value": str(f.get("value", ""))}
                        for f in n["fields"] if isinstance(f, dict)]
