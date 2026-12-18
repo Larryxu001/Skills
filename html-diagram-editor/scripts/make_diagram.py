@@ -6,11 +6,10 @@
 输入 JSON: {"title": "...", "type": "flowchart|mindmap|org|graph",
             "theme": "dots|white|grid|warm|blueprint|dark",                # 可选,默认 dots
             "categories": {"键": {"label": "中文名", "bar": "#2563eb"}},   # 可选
-            "nodes": [{"id": "1", "badge": "#1", "title": "...", "desc": "...", "owner": "标签",
-                       "category": "任意分类名", "color": "#ff6600",        # badge标号/分类自由文本/色条任意RGB或rgba,可选
-                       "fields": [{"label": "副标题", "value": "..."}],   # 动态自定义字段,可选任意名
-                       "link": "https://...", "note": "备注",              # 可选,有则卡片展示
-                       "x": 40, "y": 200}],                                # x/y 可选
+            "nodes": [{"id": "1", "x": 40, "y": 200,                      # x/y 可选
+                       "props": [{"key": "title", "label": "标题", "type": "title", "value": "..."},
+                                 {"label": "副标题", "type": "text", "value": "..."}]}],  # v5 统一属性数组
+            # 旧格式仍兼容并自动迁移为 props: title/badge/desc/owner/category/color/link/note/fields
             "edges": [{"from": "1", "to": "2", "label": "是",               # label 可选
                        "color": "#dc2626", "style": "solid|dashed|dotted", # 可选
                        "width": 2, "arrow": true}]}                        # 可选
@@ -80,6 +79,43 @@ def layout_mindmap(nodes, edges):
     for n in nodes:  # 环/孤儿兜底
         n.setdefault("x", X0); n.setdefault("y", cursor[0]); cursor[0] += ROW
 
+PROP_TYPES = {"title","badge","text","textarea","tag","category","color","link","note"}
+_seq = [0]
+def mk_prop(key, label, typ, value):
+    _seq[0] += 1
+    return {"id": f"p{_seq[0]}", "key": key or "custom", "label": label,
+            "type": typ if typ in PROP_TYPES else "text",
+            "value": "" if value is None else str(value)}
+def legacy_to_props(n, seq):
+    props = [mk_prop("color", "色条颜色", "color", n.get("color", "")),
+             mk_prop("badge", "标号", "badge", n.get("badge") or f"#{seq}"),
+             mk_prop("title", "标题", "title", n.get("title") or "未命名节点"),
+             mk_prop("desc", "详细说明", "textarea", n.get("desc", "")),
+             mk_prop("owner", "标签 / 负责人", "tag", n.get("owner", "")),
+             mk_prop("category", "分类", "category", n.get("category", ""))]
+    for f in n.get("fields") or []:
+        if isinstance(f, dict):
+            props.append(mk_prop("custom", str(f.get("label") or "字段"), "text", f.get("value", "")))
+    props.append(mk_prop("link", "链接", "link", n.get("link", "")))
+    props.append(mk_prop("note", "备注", "note", n.get("note", "")))
+    return props
+def normalize_props(n, seq):
+    """v5: 统一 props 数组；旧固定字段+fields 自动迁移。"""
+    if isinstance(n.get("props"), list) and n["props"]:
+        n["props"] = [mk_prop(pr.get("key"), str(pr.get("label") or pr.get("type") or "属性"),
+                              pr.get("type"), pr.get("value", ""))
+                      if not pr.get("id") else
+                      {"id": pr["id"], "key": pr.get("key") or "custom",
+                       "label": str(pr.get("label") or "属性"),
+                       "type": pr.get("type") if pr.get("type") in PROP_TYPES else "text",
+                       "value": "" if pr.get("value") is None else str(pr.get("value"))}
+                      for pr in n["props"] if isinstance(pr, dict)]
+    else:
+        n["props"] = legacy_to_props(n, seq)
+    for k in ("title","badge","desc","owner","category","color","link","note","fields"):
+        n.pop(k, None)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("input"); ap.add_argument("-o", "--output")
@@ -91,11 +127,8 @@ def main():
     ids = [str(n.get("id", i + 1)) for i, n in enumerate(nodes)]
     if len(set(ids)) != len(ids): sys.exit("错误: 节点 id 重复")
     for seq, (n, i) in enumerate(zip(nodes, ids), 1):
-        n["id"] = i; n.setdefault("title", "未命名节点")
-        n.setdefault("badge", f"#{seq}")  # 标号按创建先后自动 #1、#2…，可手动改
-        if not isinstance(n.get("fields"), list): n["fields"] = []
-        n["fields"] = [{"label": str(f.get("label", "")), "value": str(f.get("value", ""))}
-                       for f in n["fields"] if isinstance(f, dict)]
+        n["id"] = i
+        normalize_props(n, seq)  # 统一 props；标号默认按创建先后自动 #1、#2…
     idset = set(ids)
     edges = [e for e in edges if str(e.get("from")) in idset and str(e.get("to")) in idset]
     for e in edges:
