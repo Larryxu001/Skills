@@ -1,18 +1,18 @@
 ---
 name: html-diagram-editor
-description: 生成单文件交互式图表 HTML（思维导图/流程图/组织图/关系图）。极简主义浅色 UI（中性灰阶+单一强调色）、去装饰白卡片节点、6 种背景主题，节点属性完全动态化（统一 props 数组，预设与自定义同等地位，可编辑/删除/排序/新增任意属性），颜色完全按 Excel（下拉色板 Automatic/Theme Colors/Standard Colors/More Colors + 可拖动 Colors 对话框蜂窝色盘），属性面板点击才滑出，连线锚点可沿节点四边任意定位，localStorage 自动保存，可导出 JSON/SVG/PNG。零外部依赖、离线可用。
+description: 生成单文件交互式图表 HTML（思维导图/流程图/组织图/关系图）。极简主义浅色 UI（中性灰阶+单一强调色）、去装饰白卡片节点、6 种背景主题，节点属性完全动态化（统一 props 数组，预设与自定义同等地位，名称与值直接可编辑、只保留删除、新增任意名属性），颜色完全按 Excel（下拉色板 Automatic/Theme Colors/Standard Colors/More Colors + 可拖动 Colors 对话框蜂窝色盘），属性面板点击才滑出，连线锚点可沿节点四边任意定位，localStorage 自动保存，可导出 JSON/SVG/PNG。零外部依赖、离线可用。
 ---
 
 # 单文件交互式图表（html-diagram-editor）
 
 ## 触发
-要画思维导图、流程图、组织图、关系图、架构图，或说「画个图/做个流程图 HTML」时用本 skill，交付**一个 .html 文件**，双击即开、可继续手动编辑。
+用户要画思维导图、流程图、组织图、关系图、架构图，或说「画个图/做个流程图 HTML」时用本 skill，交付**一个 .html 文件**，双击即开、可继续手动编辑。
 
 ## 做法（两步）
 1. 把内容整理成 JSON（结构见下），存 /tmp 或 workspace。
 2. 跑生成脚本：
 ```bash
-python3 ~/workspace/custom-skills/html-diagram-editor/scripts/make_diagram.py 输入.json -o ~/workspace/your_files/<图名>.html
+python3 scripts/make_diagram.py 输入.json -o <图名>.html
 ```
 交付该 HTML 文件链接，附一句话说明可拖拽编辑、导出 PNG/SVG/JSON。
 
@@ -31,7 +31,7 @@ python3 ~/workspace/custom-skills/html-diagram-editor/scripts/make_diagram.py �
             "fromAnchor": {"side": "bottom", "ratio": 0.3}, "toAnchor": {"side": "top", "ratio": 0.7}}]}
 ```
 - `type`: `flowchart` 流程图 / `mindmap` 思维导图 / `org` 组织图 / `graph` 关系图。
-- 节点必填 `id`；属性统一用 `props` 有序数组 `[{id?,key?,label,type,value}]`，`type` ∈ title/badge/text/textarea/tag/category/color/link/note。**全部属性同等地位**：预设的标号/标题/说明/标签/分类/色条/链接/备注与自定义属性一样，面板里每项都是独立属性字段，可编辑（确认/取消）、删除、上下排序；新增属性选类型+填名称即成为独立字段。卡片按 props 顺序动态渲染（标题大字、色条渲染为色条、链接可点、其余标签:值），删掉标题/色条也不崩、降级渲染。标号默认按创建先后自动 `#1`、`#2`…续号，可手动改。`x`/`y` 可选。标题短（≤12 字），说明一句。
+- 节点必填 `id`；属性统一用 `props` 有序数组 `[{id?,key?,label,type,value}]`，`type` ∈ title/badge/text/textarea/tag/category/color/link/note。**全部属性同等地位**：预设的标号/标题/说明/标签/分类/色条/链接/备注与自定义属性一样，面板里每项都是独立属性字段，名称与值默认直接可编辑（输入即改、即时上卡+自动保存），只保留删除按钮、无编辑模式、无上下排序；新增属性真自定义：只填属性名+属性值（不选预设类型），确认后成为独立字段，卡片以「名称：值」展示，值是颜色值（#hex/rgba）自动带色块。卡片按 props 顺序动态渲染（标题大字、色条渲染为色条、链接可点、其余标签:值），删掉标题/色条也不崩、降级渲染。标号默认按创建先后自动 `#1`、`#2`…续号，可手动改。`x`/`y` 可选。标题短（≤12 字），说明一句。
 - 旧格式（`title/badge/desc/owner/category/color/link/note/fields`）仍可输入，脚本与编辑器导入时自动迁移为 props；导出为新 props 格式。
 - 分类属性自由文本，不预设枚举：新分类自动配色并加入面板建议（datalist）。`categories` 可选：给了可定 `label` 和 `bar` 色。分类 3–6 个为宜，同类同色。
 - 边 `label` 可选，判断分支（是/否、通过/退回）要标；`color`/`style`(solid|dashed|dotted)/`width`/`arrow` 可选。`fromAnchor`/`toAnchor` 连接点位置 `{side:top|right|bottom|left, ratio:0~1}` 可选，不给走智能默认；编辑器里拖端点可沿节点四边任意滑动定位、拖到其他节点改接，节点移动时锚点跟随。
@@ -42,12 +42,13 @@ python3 ~/workspace/custom-skills/html-diagram-editor/scripts/make_diagram.py �
 - flowchart/org/graph：最长路径分层，左→右推进；并行分支同层上下排、汇聚节点对齐中线；有回边（退回修改）不影响主链排布。
 - mindmap：根在左、子节点向右树形展开，父节点对齐子节点中点；多根并排。
 - 节点给了 `x/y` 就保留；全给坐标则完全不自动布局（复刻手工排版时用）。
-- 节点宽固定 230px，列距 300、行距 175。节点 >25 个先拆图或提醒图会很宽。
+- 节点宽固定 230px，列距 300、行距 175。节点 >25 个先拆图或提醒用户 图会很宽。
 
 ## 设计语言（勿改）
-v6 极简主义：中性灰阶+单一强调色（节点自定义色除外），结构即信息、去装饰。工具栏只留标题+节点/连线/主题，其余收进溢出菜单；卡片弱边框单档阴影、3px 色条、标号/标签纯文字不做色块徽章，层级靠字号字重；属性面板分区线代替盒子、标签小字灰、输入框仅底线 focus 显形；缩放控件角落小浮岛低存在感 hover 才明显；圆角/阴影只用一档，动画短而克制。默认浅色点阵画布，主题可切换（深色仅作选项，默认不用，默认不用深色/灰底）。真单文件：CSS/JS 全内联，禁止引 CDN/网络字体。Excel 色板/Colors 对话框严格原样是唯一例外。
+v6 极简主义：中性灰阶+单一强调色（节点自定义色除外），结构即信息、去装饰。工具栏只留标题+节点/连线/主题，其余收进溢出菜单；卡片弱边框单档阴影、3px 色条、标号/标签纯文字不做色块徽章，层级靠字号字重；属性面板分区线代替盒子、标签小字灰、输入框仅底线 focus 显形；缩放控件角落小浮岛低存在感 hover 才明显；圆角/阴影只用一档，动画短而克制。默认浅色点阵画布，主题可切换（深色仅作选项，默认不用，用户不喜欢深色/灰底）。真单文件：CSS/JS 全内联，禁止引 CDN/网络字体。Excel 色板/Colors 对话框严格原样是唯一例外。
 
 ## 编辑器功能（模板自带，勿缩水）
+v7（2026-12-18 Larry 五点反馈）：①去掉属性上下移排序；②去掉属性编辑模式，名称与值默认直接可编辑、只保留删除；③新增属性真自定义（名+值自由填写、不选预设类型，确认/取消，颜色值自动色块，已有属性名也可直接改）；④左上角标题旁保留极简保存提示，格式「HH:MM 已保存」每次保存更新；⑤图表标题左上角原地点击修改，页面 title/导出文件名/JSON title 同步并持久化。
 v6（2026-12-18 用户反馈）：极简主义重设计——工具栏极简化（溢出菜单收纳导入导出/重置/居中）、卡片去装饰、面板底线输入框、缩放小浮岛、灰阶+单强调色，功能不缩水，Excel 颜色原样保留。自动保存为每次改动即时写 localStorage，无定时间隔。
 v5（2026-12-18 用户反馈）：①节点属性完全动态化——统一 props 模型，自定义字段添加后即独立属性字段，预设属性也可删除/排序/改类型，新增属性选类型+名称确认后入列，卡片按 props 顺序渲染，旧 JSON 自动迁移；②颜色完全按 Excel、不创新——下拉色板严格 Excel 原样（Automatic/Theme Colors/Standard Colors/More Colors…），浮动定位下方不足自动上翻不被裁剪；More Colors 打开 Excel Colors 对话框原样复刻（标题栏 Colors 可拖动、Standard/Custom 页签、蜂窝六边形色盘+灰阶行、OK/Cancel、New/Current 预览、Transparency 百分比，Custom 页 RGB/十六进制）。
 v4（2026-12-18 用户反馈）：①颜色面板严格模仿 Excel 原生色板（Automatic/Theme Colors 实际色值 10 列×5 行梯度/Standard Colors/More Colors… 确定取消+透明度），不创新；②自定义字段新增/修改先编辑态，点确认/回车才生效上卡，取消/Esc 丢弃；标号默认按创建先后自动续号；③UI/UX 按原版 Matrix.html 高级感重做（工具栏/卡片/面板统一间距字号阴影圆角、SVG 图标不用 emoji、克制动画），研读 anthropics/skills 的 frontend-design 原则（克制、层级、结构即信息）；④连线连接点可放在节点四周任意位置（side+ratio 存相对位置，拖端点吸附边框最近点沿边滑动，旧数据默认锚点兼容）。
@@ -65,4 +66,4 @@ v2（2026-12-18 Larry 五点反馈）：①节点全字段展示+面板全可编
 ## 文件
 - `templates/diagram.html` — 通用模板，数据注入点 `DIAGRAM_DATA`
 - `scripts/make_diagram.py` — JSON → 自动布局 → HTML
-- 来源：Gemini 版 Matrix.html，泛化时去业务数据、内联 CSS 去 CDN、分类/标题数据化、localStorage 按图隔离、连线加智能锚点与标签、导出文件名随标题。
+- 来源：Gemini 版 `Matrix.html`（2026-12-18），泛化时去业务数据、内联 CSS 去 CDN、分类/标题数据化、localStorage 按图隔离、连线加智能锚点与标签、导出文件名随标题。
