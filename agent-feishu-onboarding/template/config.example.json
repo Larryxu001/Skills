@@ -1,0 +1,1 @@
+{"all_hands_chat_id":"<全员群 chat_id>","app_id":"<飞书应用 app_id>","app_secret":"<飞书应用 app_secret，文件权限 600，不入仓>","bot_open_id":"<本机器人 open_id>","employee_name":"<员工名，如 Agent1>","owner_open_id":"<老板的 open_id>","verification_token":"<事件订阅 verification token；长连接形态不作入口鉴权，仍建议填写登记>","work_chat_id":"<本人工作群 chat_id>"}
