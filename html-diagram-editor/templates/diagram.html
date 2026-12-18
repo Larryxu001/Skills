@@ -479,6 +479,13 @@ filter:drop-shadow(0 1px 2px rgba(16,24,40,.05));transition:stroke .15s}
 .shape-diamond .node-field-row,.shape-circle .node-field-row,.shape-ellipse .node-field-row{justify-content:center}
 .shape-diamond .node-foot,.shape-circle .node-foot,.shape-ellipse .node-foot{justify-content:center!important}
 .shape-diamond .node-link,.shape-circle .node-link,.shape-ellipse .node-link{white-space:normal;word-break:break-all}
+/* 拖拽画节点：实时预览轮廓 + 尺寸标签；自定义尺寸内容适配 */
+.place-preview{position:absolute;z-index:25;pointer-events:none}
+.place-preview .shape-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.place-preview .shape-outline{fill:rgba(37,99,235,.06);stroke:var(--accent);stroke-width:1.4;stroke-dasharray:5 4}
+.place-preview-size{position:absolute;right:0;bottom:-20px;font-size:11px;color:var(--accent);white-space:nowrap;font-variant-numeric:tabular-nums}
+.flow-node.custom-size{display:flex;align-items:center}
+.flow-node.custom-size .node-body{width:100%;max-height:100%;overflow:hidden}
 header{height:60px;padding:0 18px}.brand h1{font-size:14px;line-height:1.35}#save-status{margin-top:2px;line-height:1.4}
 </style>
 </head>
@@ -602,10 +609,10 @@ const DIAGRAM_DATA = /*__DIAGRAM_DATA__*/{"title":"示例图","type":"flowchart"
 
 const NODE_W = 230;
 /* v8 节点形状：矩形/圆角矩形/正方形/菱形/圆形/椭圆形/六边形 */
-const SHAPES = { rect:{label:'矩形',w:230}, rounded:{label:'圆角矩形',w:230}, square:{label:'正方形',w:205},
-  diamond:{label:'菱形',w:242}, circle:{label:'圆形',w:215}, ellipse:{label:'椭圆形',w:256}, hexagon:{label:'六边形',w:246} };
+const SHAPES = { rect:{label:'矩形',w:230,h:104}, rounded:{label:'圆角矩形',w:230,h:104}, square:{label:'正方形',w:205,h:205},
+  diamond:{label:'菱形',w:242,h:210}, circle:{label:'圆形',w:215,h:215}, ellipse:{label:'椭圆形',w:256,h:158}, hexagon:{label:'六边形',w:246,h:150} };
 function shapeOf(n) { return SHAPES[n && n.shape] ? n.shape : 'rect'; }
-function nodeW(n) { return SHAPES[shapeOf(n)].w; }
+function nodeW(n) { return n && n.w > 0 ? n.w : SHAPES[shapeOf(n)].w; }
 function shapeSvgMarkup(n, barColor) {
   const sh = shapeOf(n), clipId = 'shape-clip-' + String(n.id).replace(/[^a-zA-Z0-9_-]/g, '_');
   let shape = '';
@@ -737,6 +744,7 @@ function normalizeNode(n) {
       value: p.value == null ? '' : String(p.value) };
   });
   if (!SHAPES[n.shape]) n.shape = 'rect';
+  ['w','h'].forEach(k => { const v = Math.round(+n[k]); if (v > 0) n[k] = v; else delete n[k]; });
   ['title','badge','desc','owner','category','color','link','note','fields'].forEach(k => delete n[k]);
   return n;
 }
@@ -825,7 +833,7 @@ function ensureCategory(name) {
   refreshCategoryOptions();
   return name;
 }
-function nodeH(n) { const el = document.getElementById('node-' + n.id); return el ? el.offsetHeight : 100; }
+function nodeH(n) { if (n && n.h > 0) return n.h; const el = document.getElementById('node-' + n.id); return el && el.offsetHeight ? el.offsetHeight : SHAPES[shapeOf(n)].h; }
 function catOf(n) { const v = propVal(n, 'category');
   return CATEGORIES[v] || Object.values(CATEGORIES).find(c => c.label === v) || Object.values(CATEGORIES)[0]; }
 function nodeColor(n) { return colorCss(propVal(n, 'color')) || catOf(n).bar; }
@@ -1034,8 +1042,9 @@ function renderNodes() {
     normalizeNode(node);
     const cat = catOf(node);
     const el = document.createElement('div');
-    el.id = 'node-' + node.id; el.className = 'flow-node shape-' + shapeOf(node); el.dataset.shape = shapeOf(node);
+    el.id = 'node-' + node.id; el.className = 'flow-node shape-' + shapeOf(node) + (node.w || node.h ? ' custom-size' : ''); el.dataset.shape = shapeOf(node);
     el.style.width = nodeW(node) + 'px';
+    if (node.h) { el.style.height = node.h + 'px'; el.style.minHeight = node.h + 'px'; }
     if (String(state.selectedNodeId) === String(node.id)) el.classList.add('selected');
     if (String(state.connectSourceId) === String(node.id)) el.classList.add('connect-source');
     el.style.left = node.x + 'px'; el.style.top = node.y + 'px';
@@ -1523,7 +1532,7 @@ function setPlaceMode(shape) {
   state.placeShape = shape || null;
   viewport.classList.toggle('place-mode', !!state.placeShape);
   $('btn-add-node').classList.toggle('active', !!state.placeShape);
-  if (state.placeShape) showModeBanner('点击画布放置「' + SHAPES[state.placeShape].label + '」节点');
+  if (state.placeShape) showModeBanner('点击放置「' + SHAPES[state.placeShape].label + '」节点，或拖拽画出大小');
   else if (!state.connectMode) showModeBanner(null);
 }
 function setConnectMode(on) {
@@ -1618,11 +1627,14 @@ document.addEventListener('mousedown', ev => {
   if (!ev.target.closest('.tool-wrap')) closeToolPops();
 });
 function createNodeAt(shape, wx, wy) {
+  createNodeBox(shape, Math.round(wx - SHAPES[shape].w / 2), Math.round(wy - SHAPES[shape].h / 2), 0, 0);
+}
+function createNodeBox(shape, x, y, w, h) {
   const maxId = state.nodes.reduce((m, n) => Math.max(m, parseInt(n.id, 10) || 0), 0);
   const id = String(maxId + 1);
   const badge = '#' + (++state.badgeSeq);
-  const nn = { id:id, shape:shape,
-    x:Math.round(wx - SHAPES[shape].w / 2), y:Math.round(wy - 52) };
+  const nn = { id:id, shape:shape, x:Math.round(x), y:Math.round(y) };
+  if (w > 0 && h > 0) { nn.w = Math.round(w); nn.h = Math.round(h); }
   nn.props = legacyToProps({ badge:badge, title:'新节点', desc:'点击节点在右侧面板编辑全部属性',
     owner:'待分配', category:Object.keys(CATEGORIES)[0], fields:[] });
   state.nodes.push(nn);
@@ -1635,7 +1647,39 @@ viewport.addEventListener('mousedown', ev => {
   const r = viewport.getBoundingClientRect();
   const wx = (ev.clientX - r.left - state.view.x) / state.view.scale;
   const wy = (ev.clientY - r.top - state.view.y) / state.view.scale;
-  if (state.placeShape) { const sh = state.placeShape; setPlaceMode(null); createNodeAt(sh, wx, wy); return; }
+  if (state.placeShape) {
+    /* 按下拖拽画出节点大小（实时预览轮廓），松开生成；单击/拖太小用默认尺寸 */
+    const sh = state.placeShape, sx = wx, sy = wy;
+    const preview = document.createElement('div');
+    preview.className = 'place-preview';
+    preview.innerHTML = shapeSvgMarkup({ id:'preview', shape:sh }, null) + '<span class="place-preview-size"></span>';
+    nodesLayer.appendChild(preview);
+    const boxOf = e => {
+      const r2 = viewport.getBoundingClientRect();
+      let cx = (e.clientX - r2.left - state.view.x) / state.view.scale;
+      let cy = (e.clientY - r2.top - state.view.y) / state.view.scale;
+      if (sh === 'square' || sh === 'circle') { const side = Math.max(Math.abs(cx - sx), Math.abs(cy - sy));
+        cx = sx + Math.sign(cx - sx || 1) * side; cy = sy + Math.sign(cy - sy || 1) * side; }
+      return { x:Math.min(sx, cx), y:Math.min(sy, cy), w:Math.abs(cx - sx), h:Math.abs(cy - sy) };
+    };
+    const draw = b => { preview.style.left = b.x + 'px'; preview.style.top = b.y + 'px';
+      preview.style.width = b.w + 'px'; preview.style.height = b.h + 'px';
+      preview.querySelector('.place-preview-size').textContent =
+        b.w > 4 ? Math.round(b.w) + ' × ' + Math.round(b.h) : ''; };
+    draw({ x:sx, y:sy, w:0, h:0 });
+    const onMove = e => draw(boxOf(e));
+    const onUp = e => {
+      window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp);
+      preview.remove();
+      const b = boxOf(e);
+      setPlaceMode(null);
+      if (b.w < 8 && b.h < 8) createNodeAt(sh, sx, sy);                    /* 单击：默认尺寸居中放置 */
+      else if (b.w < 80 || b.h < 48) createNodeBox(sh, b.x, b.y, 0, 0);   /* 太小：默认尺寸 */
+      else createNodeBox(sh, b.x, b.y, b.w, b.h);                          /* 按拖出的宽高生成 */
+    };
+    window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
+    return;
+  }
   if (state.handMode) {
     /* 只有抓手模式下拖空白才平移画布 */
     const sx = ev.clientX, sy = ev.clientY, ox = state.view.x, oy = state.view.y;
