@@ -490,6 +490,24 @@ header{height:60px;padding:0 18px}.brand h1{font-size:14px;line-height:1.35}#sav
 /* ===== 撤销/重做（Excel 前一步/后一步） ===== */
 .history-btns{display:flex;gap:2px;margin-left:6px;flex-shrink:0}
 .btn:disabled{opacity:.32;cursor:default;pointer-events:none}
+/* ===== 节点缩放手柄：选中时四边+四角，极简小方块 ===== */
+.resize-handle{position:absolute;width:9px;height:9px;background:#fff;border:1.5px solid var(--accent);
+border-radius:2px;z-index:6;display:none;box-sizing:border-box}
+.flow-node.selected .resize-handle{display:block}
+#canvas-viewport.hand-mode .resize-handle,#canvas-viewport.place-mode .resize-handle,
+#canvas-viewport.connect-mode .resize-handle{display:none}
+.resize-handle[data-dir="nw"]{left:-5px;top:-5px;cursor:nwse-resize}
+.resize-handle[data-dir="n"]{left:calc(50% - 5px);top:-5px;cursor:ns-resize}
+.resize-handle[data-dir="ne"]{right:-5px;top:-5px;cursor:nesw-resize}
+.resize-handle[data-dir="e"]{right:-5px;top:calc(50% - 5px);cursor:ew-resize}
+.resize-handle[data-dir="se"]{right:-5px;bottom:-5px;cursor:nwse-resize}
+.resize-handle[data-dir="s"]{left:calc(50% - 5px);bottom:-5px;cursor:ns-resize}
+.resize-handle[data-dir="sw"]{left:-5px;bottom:-5px;cursor:nesw-resize}
+.resize-handle[data-dir="w"]{left:-5px;top:calc(50% - 5px);cursor:ew-resize}
+.resize-size{position:absolute;right:0;bottom:-22px;z-index:6;font-size:11px;color:var(--accent);
+white-space:nowrap;font-variant-numeric:tabular-nums;display:none;pointer-events:none}
+.flow-node.resizing .resize-size{display:block}
+.flow-node.resizing{z-index:30}
 </style>
 </head>
 <body>
@@ -1108,6 +1126,58 @@ function startEndpointDrag(ev, edge, end, handle) {
 
 <script>
 'use strict';
+/* ===== 节点缩放：选中后拖四边/四角手柄放大缩小，松开保存并入撤销历史 ===== */
+const RESIZE_MIN_W = 80, RESIZE_MIN_H = 48;
+function startNodeResize(ev, node, el, dir) {
+  ev.preventDefault(); ev.stopPropagation();
+  if (ev.button !== 0) return;
+  selectNode(node.id);
+  const sx = ev.clientX, sy = ev.clientY;
+  const ox = node.x, oy = node.y, ow = nodeW(node), oh = nodeH(node), ow0 = node.w, oh0 = node.h;
+  const equal = shapeOf(node) === 'square' || shapeOf(node) === 'circle';
+  const sizeEl = el.querySelector('.resize-size');
+  let changed = false;
+  el.classList.add('resizing');
+  const apply = (x, y, w, h) => {
+    node.x = Math.round(x); node.y = Math.round(y);
+    node.w = Math.round(w); node.h = Math.round(h);
+    el.classList.add('custom-size');
+    el.style.left = node.x + 'px'; el.style.top = node.y + 'px';
+    el.style.width = node.w + 'px'; el.style.height = node.h + 'px'; el.style.minHeight = node.h + 'px';
+    if (sizeEl) sizeEl.textContent = node.w + ' × ' + node.h;
+    renderEdges(); /* 形状轮廓/锚点随尺寸适配 */
+  };
+  const onMove = e => {
+    const dx = (e.clientX - sx) / state.view.scale, dy = (e.clientY - sy) / state.view.scale;
+    let x = ox, y = oy, w = ow, h = oh;
+    if (dir.includes('e')) w = ow + dx;
+    if (dir.includes('w')) { w = ow - dx; x = ox + dx; }
+    if (dir.includes('s')) h = oh + dy;
+    if (dir.includes('n')) { h = oh - dy; y = oy + dy; }
+    if (equal) { /* 正方形/圆形保持等边，锚定对边/对角 */
+      let side = (dir === 'e' || dir === 'w') ? w : (dir === 'n' || dir === 's') ? h : Math.max(w, h);
+      side = Math.max(RESIZE_MIN_W, side);
+      if (dir.includes('w')) x = ox + ow - side; else if (dir === 'n' || dir === 's') x = ox + (ow - side) / 2; else x = ox;
+      if (dir.includes('n')) y = oy + oh - side; else if (dir === 'e' || dir === 'w') y = oy + (oh - side) / 2; else y = oy;
+      w = h = side;
+    } else {
+      if (w < RESIZE_MIN_W) { if (dir.includes('w')) x = ox + ow - RESIZE_MIN_W; w = RESIZE_MIN_W; }
+      if (h < RESIZE_MIN_H) { if (dir.includes('n')) y = oy + oh - RESIZE_MIN_H; h = RESIZE_MIN_H; }
+    }
+    changed = Math.round(w) !== ow || Math.round(h) !== oh || Math.round(x) !== ox || Math.round(y) !== oy;
+    apply(x, y, w, h);
+  };
+  const onUp = () => {
+    el.classList.remove('resizing');
+    window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp);
+    if (changed) { saveData(); renderNodes(); } /* 松开保存，纳入撤销历史 */
+    else { node.x = ox; node.y = oy;
+      if (ow0) node.w = ow0; else delete node.w;
+      if (oh0) node.h = oh0; else delete node.h;
+      renderNodes(); }
+  };
+  window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
+}
 function renderNodes() {
   nodesLayer.innerHTML = '';
   state.nodes.forEach(node => {
@@ -1153,7 +1223,12 @@ function renderNodes() {
             escapeHtml(v) + '</span></div></div>';
       }
     });
-    el.innerHTML = shapeSvgMarkup(node, barColor) + '<div class="node-body">' + body + '</div>';
+    el.innerHTML = shapeSvgMarkup(node, barColor) + '<div class="node-body">' + body + '</div>' +
+      ['nw','n','ne','e','se','s','sw','w'].map(d =>
+        '<span class="resize-handle" data-dir="' + d + '"></span>').join('') +
+      '<span class="resize-size"></span>';
+    el.querySelectorAll('.resize-handle').forEach(hd =>
+      hd.addEventListener('mousedown', ev => startNodeResize(ev, node, el, hd.dataset.dir)));
     el.querySelectorAll('.node-link').forEach(a =>
       a.addEventListener('mousedown', ev => ev.stopPropagation()));
     el.addEventListener('mousedown', ev => {
