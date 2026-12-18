@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>交互式图表编辑器</title>
-<!-- html-diagram-editor 模板 v6：真单文件，零外部依赖，离线可用。
+<!-- html-diagram-editor 模板 v7：真单文件，零外部依赖，离线可用。
 数据由 scripts/make_diagram.py 注入下方 DIAGRAM_DATA；也可手动替换。 -->
 <style>
 * { box-sizing:border-box; user-select:none; }
@@ -405,6 +405,23 @@ border-bottom:1px solid var(--line);border-radius:0}
 .modal{border-radius:var(--r);box-shadow:var(--shadow);border-color:var(--line)}
 .modal p{color:var(--sub)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ===== v7：标题原地编辑 / 保存提示 / 属性直接编辑 ===== */
+.brand h1{cursor:text;border-radius:5px;padding:1px 5px;margin-left:-5px;outline:none;max-width:46vw}
+.brand h1:hover{background:#f0f1f3}
+.brand h1:focus{background:#fff;box-shadow:0 0 0 1px var(--accent);white-space:normal}
+#save-status{transition:opacity .3s,color .3s}
+#save-status.flash{color:var(--accent)}
+.prop-label-input{flex:1;min-width:0;border:none;background:transparent;padding:2px 0;font-size:11px;font-weight:500;color:var(--faint);outline:none}
+.prop-label-input:hover{color:var(--sub)}
+.prop-label-input:focus{color:var(--ink);border-bottom:1px solid var(--accent)}
+.prop-value-input{width:100%;border:none;border-bottom:1px solid transparent;background:transparent;padding:3px 0;font-size:13px;color:var(--ink);line-height:1.6;outline:none;resize:vertical}
+.prop-value-input:hover{border-bottom-color:var(--line)}
+.prop-value-input:focus{border-bottom-color:var(--accent)}
+.prop-value-wrap{display:flex;align-items:center;gap:8px}
+.prop-value-wrap .prop-value-input{flex:1;min-width:0}
+.color-preview{width:18px;height:18px;border-radius:4px;border:1px solid rgba(15,23,40,.18);flex-shrink:0}
+.node-field-swatch{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid rgba(15,23,40,.18);vertical-align:-1px;margin-right:5px}
 </style>
 </head>
 <body>
@@ -412,8 +429,8 @@ border-bottom:1px solid var(--line);border-radius:0}
 <div class="brand">
 <span id="logo-letter" class="hidden"></span>
 <div style="min-width:0">
-<h1 id="diagram-title">交互式图表</h1>
-<p id="save-status" class="hidden">已保存</p>
+<h1 id="diagram-title" contenteditable="true" spellcheck="false" title="点击修改图表标题"></h1>
+<p id="save-status"></p>
 </div>
 </div>
 <div class="toolbar">
@@ -466,20 +483,6 @@ border-bottom:1px solid var(--line);border-radius:0}
 <div id="props-list"></div>
 <datalist id="category-list"></datalist>
 <div class="add-prop">
-<div class="row">
-<select id="add-prop-type" title="属性类型">
-<option value="text">文本</option>
-<option value="textarea">多行文本</option>
-<option value="title">标题</option>
-<option value="badge">标号</option>
-<option value="tag">标签</option>
-<option value="category">分类</option>
-<option value="color">色条颜色</option>
-<option value="link">链接</option>
-<option value="note">备注</option>
-</select>
-<input id="add-prop-name" type="text" placeholder="属性名称，如副标题" />
-</div>
 <button type="button" id="btn-add-prop" class="btn outline btn-block"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新增属性</button>
 </div>
 <div class="danger-zone" style="margin-top:18px">
@@ -578,7 +581,7 @@ const viewport = $('canvas-viewport'), world = $('canvas-world'), nodesLayer = $
   connectBanner = $('connect-banner'), connectBannerText = $('connect-banner-text'),
   inspector = $('inspector'), inspectorTitle = $('inspector-title'), inspectorId = $('inspector-id'),
   nodeForm = $('node-form'), edgeForm = $('edge-form'), themeSelect = $('theme-select');
-const F = { propsList:$('props-list'), addPropType:$('add-prop-type'), addPropName:$('add-prop-name'),
+const F = { propsList:$('props-list'),
   edgeLabel:$('field-edge-label'),
   edgeStyle:$('field-edge-style'), edgeWidth:$('field-edge-width'), edgeArrow:$('field-edge-arrow') };
 
@@ -586,7 +589,7 @@ function defaultData() {
   return JSON.parse(JSON.stringify({ nodes:DIAGRAM_DATA.nodes || [], edges:DIAGRAM_DATA.edges || [],
     theme: DIAGRAM_DATA.theme || 'dots' }));
 }
-let state = { nodes:[], edges:[], theme:'dots', badgeSeq:0, selectedNodeId:null, selectedEdgeId:null,
+let state = { title:TITLE, nodes:[], edges:[], theme:'dots', badgeSeq:0, selectedNodeId:null, selectedEdgeId:null,
   connectMode:false, connectSourceId:null, view:{ x:0, y:0, scale:1 } };
 
 function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
@@ -643,11 +646,14 @@ function legacyToProps(n) {
 function normalizeNode(n) {
   if (!Array.isArray(n.props) || !n.props.length && (n.title != null || n.fields)) n.props = legacyToProps(n);
   if (!Array.isArray(n.props)) n.props = [];
-  n.props = n.props.filter(p => p && typeof p === 'object').map(p => ({
-    id: p.id || newPropId(), key: p.key || 'custom',
-    label: p.label != null ? String(p.label) : (PROP_TYPES[p.type] || '属性'),
-    type: PROP_TYPES[p.type] ? p.type : 'text',
-    value: p.value == null ? '' : String(p.value) }));
+  /* 已规范化的 props 保留对象引用（面板直接编辑靠引用生效，不可每次重建） */
+  n.props = n.props.filter(p => p && typeof p === 'object').map(p => {
+    if (p.id && p.key && typeof p.label === 'string' && PROP_TYPES[p.type] && typeof p.value === 'string') return p;
+    return { id: p.id || newPropId(), key: p.key || 'custom',
+      label: p.label != null ? String(p.label) : (PROP_TYPES[p.type] || '属性'),
+      type: PROP_TYPES[p.type] ? p.type : 'text',
+      value: p.value == null ? '' : String(p.value) };
+  });
   ['title','badge','desc','owner','category','color','link','note','fields'].forEach(k => delete n[k]);
   return n;
 }
@@ -676,18 +682,41 @@ function loadData() {
   try { const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) { const p = JSON.parse(raw);
       if (Array.isArray(p.nodes) && Array.isArray(p.edges)) {
-        state.nodes = p.nodes; state.edges = p.edges; state.theme = p.theme || 'dots'; state.badgeSeq = p.badgeSeq || 0; normalizeAll();
+        state.nodes = p.nodes; state.edges = p.edges; state.theme = p.theme || 'dots'; state.badgeSeq = p.badgeSeq || 0; if (p.title) state.title = String(p.title); normalizeAll();
         if (p.categories) CATEGORIES = buildCategories({ categories:p.categories, nodes:p.nodes });
         return; } }
   } catch (e) { console.warn('读取本地缓存失败，使用注入数据', e); }
-  const d = defaultData(); state.nodes = d.nodes; state.edges = d.edges; state.theme = d.theme; normalizeAll();
+  const d = defaultData(); state.title = TITLE; applyTitle(); state.nodes = d.nodes; state.edges = d.edges; state.theme = d.theme; normalizeAll();
 }
+let saveFlashTimer = null;
 function saveData() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(
-      { nodes:state.nodes, edges:state.edges, categories:CATEGORIES, theme:state.theme, badgeSeq:state.badgeSeq }));
-    saveStatus.textContent = '已自动保存 (' + new Date().toLocaleTimeString('zh-CN', { hour12:false }) + ')';
+      { title:state.title, nodes:state.nodes, edges:state.edges, categories:CATEGORIES, theme:state.theme, badgeSeq:state.badgeSeq }));
+    saveStatus.textContent = new Date().toLocaleTimeString('zh-CN', { hour12:false, hour:'2-digit', minute:'2-digit' }) + ' 已保存';
+    saveStatus.classList.add('flash');
+    clearTimeout(saveFlashTimer);
+    saveFlashTimer = setTimeout(() => saveStatus.classList.remove('flash'), 900);
   } catch (e) { saveStatus.textContent = '本地保存失败'; }
 }
+function applyTitle() {
+  document.title = state.title + ' - 交互式编辑器';
+  $('diagram-title').textContent = state.title;
+}
+(function initTitleEdit() {
+  const el = $('diagram-title'); let before = '';
+  el.addEventListener('focus', () => { before = state.title;
+    const r = document.createRange(); r.selectNodeContents(el);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); });
+  const commit = () => { const t = el.textContent.replace(/\s+/g, ' ').trim();
+    state.title = t || before || TITLE; applyTitle(); saveData(); };
+  el.addEventListener('blur', commit);
+  el.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter') { ev.preventDefault(); el.blur(); }
+    else if (ev.key === 'Escape') { ev.preventDefault(); el.textContent = before; el.blur(); }
+  });
+  el.addEventListener('paste', ev => { ev.preventDefault();
+    document.execCommand('insertText', false, (ev.clipboardData.getData('text') || '').replace(/\n/g, ' ')); });
+})();
 function applyTheme() {
   if (!THEMES[state.theme]) state.theme = 'dots';
   viewport.className = 'theme-' + state.theme;
@@ -932,8 +961,9 @@ function renderNodes() {
         case 'category':
           body += '<div class="node-foot" style="justify-content:flex-end;margin-bottom:6px"><span class="node-cat">' + escapeHtml(cat.label) + '</span></div>'; break;
         default:
+          const sw = colorCss(v) ? '<span class="node-field-swatch" style="background:' + colorCss(v) + '"></span>' : '';
           body += '<div class="node-fields"><div class="node-field-row"><span class="node-field-label">' +
-            escapeHtml(pr.label) + (pr.label ? '：' : '') + '</span><span class="node-field-value">' +
+            escapeHtml(pr.label) + (pr.label ? '：' : '') + '</span><span class="node-field-value">' + sw +
             escapeHtml(v) + '</span></div></div>';
       }
     });
@@ -958,7 +988,8 @@ function renderNodes() {
     el.addEventListener('dblclick', ev => { ev.stopPropagation();
       if (state.connectMode) return; selectNode(node.id);
       const t = propOf(node, 'title') || node.props[0];
-      if (t) startPropEdit(node, t.id); });
+      if (t) { const inp = F.propsList.querySelector('[data-prop-id="' + t.id + '"] .prop-value-input');
+        if (inp) { inp.focus(); if (inp.select) inp.select(); } } });
     nodesLayer.appendChild(el);
   });
   requestAnimationFrame(renderEdges);
@@ -1213,25 +1244,15 @@ function openColorsDialog(kind) {
     window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
   });
 }
-/* ===== v5 动态属性编辑器：全部属性同等地位，可编辑/删除/排序，新增即独立字段 ===== */
-let propDraft = null; /* { propId:null=新增, label, type, value }，未确认不入数据 */
-const ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5z"/></svg>';
+/* ===== v7 属性编辑器：名称与值默认直接可编辑，只保留删除；新增真自定义（名+值） ===== */
+let propDraft = null; /* 仅新增用：{ label, value }，确认后才入数据 */
 const ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
 const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>';
 const ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>';
-const ICON_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
-const ICON_DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
 function iconBtn(icon, title, cls, onClick) {
   const b = document.createElement('button'); b.type = 'button';
   b.className = 'cf-icon-btn' + (cls ? ' ' + cls : ''); b.innerHTML = icon; b.title = title;
   b.addEventListener('click', onClick); return b;
-}
-function startPropEdit(node, propId) {
-  const pr = node.props.find(x => x.id === propId); if (!pr) return;
-  propDraft = { propId:propId, label:pr.label, type:pr.type, value:pr.value };
-  renderPropsEditor(node);
-  const el = F.propsList.querySelector('.cf-edit .cf-value');
-  if (el) { el.focus(); if (el.select) el.select(); }
 }
 function renderPropsEditor(node) {
   normalizeNode(node);
@@ -1241,16 +1262,14 @@ function renderPropsEditor(node) {
     d.textContent = '暂无属性，在下方新增'; F.propsList.appendChild(d);
   }
   node.props.forEach((pr, i) => {
-    if (propDraft && propDraft.propId === pr.id) { F.propsList.appendChild(propEditRow(node)); return; }
     const item = document.createElement('div'); item.className = 'prop-item';
     item.dataset.propId = pr.id;
     const head = document.createElement('div'); head.className = 'prop-head';
-    const lab = document.createElement('span'); lab.className = 'prop-label'; lab.textContent = pr.label;
-    const tp = document.createElement('span'); tp.className = 'prop-type'; tp.textContent = PROP_TYPES[pr.type];
-    head.appendChild(lab); head.appendChild(tp);
-    head.appendChild(iconBtn(ICON_UP, '上移', '', () => moveProp(node, i, -1)));
-    head.appendChild(iconBtn(ICON_DOWN, '下移', '', () => moveProp(node, i, 1)));
-    head.appendChild(iconBtn(ICON_EDIT, '编辑此属性', '', () => startPropEdit(node, pr.id)));
+    const lab = document.createElement('input'); lab.type = 'text';
+    lab.className = 'prop-label-input'; lab.value = pr.label; lab.placeholder = '属性名称';
+    lab.title = '属性名称（直接修改）';
+    lab.addEventListener('input', () => { pr.label = lab.value; saveData(); renderNodes(); });
+    head.appendChild(lab);
     head.appendChild(iconBtn(ICON_TRASH, '删除此属性', 'danger', () => {
       node.props.splice(i, 1); propDraft = null; saveData();
       renderPropsEditor(node); renderNodes(); showToast('已删除属性「' + pr.label + '」');
@@ -1267,92 +1286,79 @@ function renderPropsEditor(node) {
       btn.addEventListener('click', ev => { ev.stopPropagation(); openPalette({ propId:pr.id }, btn); });
       item.appendChild(btn);
     } else {
-      const val = document.createElement('div');
-      val.className = 'prop-value' + (pr.value ? '' : ' empty');
-      val.textContent = pr.value || '（空）';
-      item.appendChild(val);
+      const wrap = document.createElement('div'); wrap.className = 'prop-value-wrap';
+      const sw = document.createElement('span'); sw.className = 'color-preview';
+      const paintSw = () => { const c = colorCss(pr.value);
+        sw.style.display = c ? '' : 'none'; if (c) sw.style.background = c; };
+      paintSw(); wrap.appendChild(sw);
+      let val;
+      if (pr.type === 'textarea' || pr.type === 'note') {
+        val = document.createElement('textarea'); val.rows = 3;
+      } else {
+        val = document.createElement('input'); val.type = 'text';
+        if (pr.type === 'category') val.setAttribute('list', 'category-list');
+        val.placeholder = pr.type === 'link' ? 'https://…' :
+          pr.type === 'badge' ? '#1 / A1 / 阶段一' : '属性值';
+      }
+      val.className = 'prop-value-input'; val.value = pr.value;
+      val.addEventListener('input', () => {
+        pr.value = val.value;
+        if (pr.type === 'badge') { const m = pr.value.trim().match(/^#(\d+)$/);
+          if (m) state.badgeSeq = Math.max(state.badgeSeq, parseInt(m[1], 10)); }
+        paintSw(); saveData(); renderNodes();
+      });
+      val.addEventListener('change', () => {
+        if (pr.type === 'category' && val.value.trim()) {
+          pr.value = ensureCategory(val.value) || val.value.trim(); val.value = pr.value;
+          saveData(); renderNodes();
+        }
+      });
+      wrap.appendChild(val);
+      item.appendChild(wrap);
     }
     F.propsList.appendChild(item);
   });
-  if (propDraft && !propDraft.propId) F.propsList.appendChild(propEditRow(node));
+  if (propDraft) F.propsList.appendChild(propDraftRow(node));
 }
-function moveProp(node, i, dir) {
-  const j = i + dir; if (j < 0 || j >= node.props.length) return;
-  [node.props[i], node.props[j]] = [node.props[j], node.props[i]];
-  saveData(); renderPropsEditor(node); renderNodes();
-}
-function propEditRow(node) {
+function propDraftRow(node) {
   const row = document.createElement('div'); row.className = 'cf-edit';
   const inputs = document.createElement('div'); inputs.className = 'cf-inputs';
   const lab = document.createElement('input'); lab.className = 'cf-label';
-  lab.value = propDraft.label; lab.placeholder = '属性名称';
-  const typeSel = document.createElement('select'); typeSel.className = 'cf-type';
-  Object.entries(PROP_TYPES).forEach(([k, v]) => {
-    const o = document.createElement('option'); o.value = k; o.textContent = v;
-    if (k === propDraft.type) o.selected = true; typeSel.appendChild(o);
-  });
-  inputs.appendChild(lab); inputs.appendChild(typeSel);
-  const valWrap = document.createElement('div'); valWrap.className = 'cf-inputs';
-  let val;
-  const buildVal = type => {
-    valWrap.innerHTML = '';
-    if (type === 'textarea' || type === 'note') {
-      val = document.createElement('textarea'); val.rows = 3;
-    } else {
-      val = document.createElement('input'); val.type = 'text';
-      if (type === 'category') val.setAttribute('list', 'category-list');
-      val.placeholder = type === 'color' ? '#RRGGBB，空=Automatic' :
-        type === 'link' ? 'https://…' : type === 'badge' ? '#1 / A1 / 阶段一' : '属性值';
-    }
-    val.className = 'cf-value'; val.value = propDraft.value;
-    val.addEventListener('keydown', keyHandler);
-    valWrap.appendChild(val);
-  };
+  lab.value = propDraft.label; lab.placeholder = '属性名称，如副标题';
+  const val = document.createElement('input'); val.type = 'text'; val.className = 'cf-value';
+  val.value = propDraft.value; val.placeholder = '属性值（填 #RRGGBB 自动带色块）';
+  inputs.appendChild(lab); inputs.appendChild(val);
   const actions = document.createElement('div'); actions.className = 'cf-actions';
   const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'cf-cancel';
   cancel.innerHTML = ICON_X + '取消';
   const confirm = document.createElement('button'); confirm.type = 'button'; confirm.className = 'cf-confirm';
   confirm.innerHTML = ICON_CHECK + '确认';
   const doConfirm = () => {
-    const label = lab.value.trim() || PROP_TYPES[typeSel.value];
-    const type = typeSel.value;
-    let value = val.value.trim();
-    if (type === 'category' && value) value = ensureCategory(value) || value;
-    if (type === 'badge') { const m = value.match(/^#(\d+)$/);
-      if (m) state.badgeSeq = Math.max(state.badgeSeq, parseInt(m[1], 10)); }
-    if (propDraft.propId) {
-      const pr = node.props.find(x => x.id === propDraft.propId);
-      if (pr) { pr.label = label; pr.type = type; pr.value = value;
-        if (!['title','badge','desc','owner','category','color','link','note'].includes(pr.key) || pr.type !== type)
-          pr.key = pr.key === 'custom' ? 'custom' : pr.key; }
-    } else {
-      node.props.push(mkProp('custom', label, type, value));
-    }
+    const label = lab.value.trim();
+    if (!label) { lab.focus(); showToast('先填属性名称'); return; }
+    node.props.push(mkProp('custom', label, 'text', val.value.trim()));
     propDraft = null; saveData(); renderPropsEditor(node); renderNodes();
-    showToast('属性已保存');
+    showToast('已新增属性「' + label + '」');
   };
   const doCancel = () => { propDraft = null; renderPropsEditor(node); };
   const keyHandler = ev => {
-    if (ev.key === 'Enter' && val.tagName !== 'TEXTAREA') { ev.preventDefault(); doConfirm(); }
+    if (ev.key === 'Enter') { ev.preventDefault(); doConfirm(); }
     else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); doCancel(); }
   };
   lab.addEventListener('keydown', keyHandler);
-  typeSel.addEventListener('change', () => { propDraft.value = val.value; buildVal(typeSel.value); val.focus(); });
+  val.addEventListener('keydown', keyHandler);
   confirm.addEventListener('click', doConfirm);
   cancel.addEventListener('click', doCancel);
   actions.appendChild(cancel); actions.appendChild(confirm);
-  row.appendChild(inputs); buildVal(propDraft.type); row.appendChild(valWrap); row.appendChild(actions);
+  row.appendChild(inputs); row.appendChild(actions);
   return row;
 }
 $('btn-add-prop').addEventListener('click', () => {
   const n = state.nodes.find(x => String(x.id) === String(state.selectedNodeId));
   if (!n) return; normalizeNode(n);
-  const type = F.addPropType.value;
-  const name = F.addPropName.value.trim() || PROP_TYPES[type];
-  propDraft = { propId:null, label:name, type:type, value:'' };
-  F.addPropName.value = '';
+  propDraft = { label:'', value:'' };
   renderPropsEditor(n);
-  const el = F.propsList.querySelector('.cf-edit .cf-value');
+  const el = F.propsList.querySelector('.cf-edit .cf-label');
   if (el) el.focus();
 });
 $('btn-delete-node').addEventListener('click', () => {
@@ -1467,15 +1473,15 @@ function fitView() {
 $('btn-fit-view').addEventListener('click', fitView);
 $('btn-reset').addEventListener('click', () =>
   showConfirm('重置为默认', '确定要清空当前修改，恢复生成时的图表吗？', () => {
-    const d = defaultData(); state.nodes = d.nodes; state.edges = d.edges; state.theme = d.theme; normalizeAll();
+    const d = defaultData(); state.title = TITLE; applyTitle(); state.nodes = d.nodes; state.edges = d.edges; state.theme = d.theme; normalizeAll();
     CATEGORIES = buildCategories(DIAGRAM_DATA); refreshCategoryOptions(); applyTheme();
     closeInspector(); saveData(); renderNodes(); setTimeout(fitView, 60); showToast('已恢复默认'); }));
 function download(name, blob) { const url = URL.createObjectURL(blob), a = document.createElement('a');
   a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 500); }
-const fileBase = () => TITLE.replace(/[\\/:*?"<>|]/g, '_') || 'diagram';
+const fileBase = () => state.title.replace(/[\\/:*?"<>|]/g, '_') || 'diagram';
 $('btn-export-json').addEventListener('click', () => {
   download(fileBase() + '.json', new Blob([JSON.stringify(
-    { title:TITLE, type:DIAGRAM_DATA.type || 'flowchart', theme:state.theme, categories:CATEGORIES,
+    { title:state.title, type:DIAGRAM_DATA.type || 'flowchart', theme:state.theme, categories:CATEGORIES,
       badgeSeq:state.badgeSeq, nodes:state.nodes, edges:state.edges }, null, 2)], { type:'application/json;charset=utf-8' }));
   showToast('已导出 JSON（含主题/颜色，可再用 make_diagram.py 生成）'); });
 const importInput = $('import-json-input');
@@ -1485,7 +1491,7 @@ importInput.addEventListener('change', ev => {
   const reader = new FileReader();
   reader.onload = () => { try { const p = JSON.parse(String(reader.result));
     if (!Array.isArray(p.nodes) || !Array.isArray(p.edges)) { showToast('JSON 格式不正确，需包含 nodes 与 edges'); return; }
-    state.nodes = p.nodes; state.edges = p.edges; state.theme = p.theme || 'dots'; state.badgeSeq = p.badgeSeq || 0; normalizeAll();
+    state.nodes = p.nodes; state.edges = p.edges; state.theme = p.theme || 'dots'; state.badgeSeq = p.badgeSeq || 0; if (p.title) { state.title = String(p.title); applyTitle(); } normalizeAll();
     CATEGORIES = buildCategories({ categories:p.categories || {}, nodes:p.nodes });
     refreshCategoryOptions(); applyTheme(); closeInspector(); saveData(); renderNodes();
     setTimeout(fitView, 60); showToast('已导入图表 JSON');
@@ -1561,7 +1567,7 @@ window.addEventListener('load', () => {
   document.addEventListener('click', ev=>{ if(!m.contains(ev.target)) m.classList.add('hidden'); });
   m.querySelectorAll('button').forEach(x=>x.addEventListener('click',()=>m.classList.add('hidden')));
 })();
-  loadData(); refreshCategoryOptions(); applyTheme(); renderNodes(); setTimeout(fitView, 80);
+  loadData(); applyTitle(); saveStatus.textContent = new Date().toLocaleTimeString('zh-CN', { hour12:false, hour:'2-digit', minute:'2-digit' }) + ' 已保存'; refreshCategoryOptions(); applyTheme(); renderNodes(); setTimeout(fitView, 80);
 });
 </script>
 </body>
