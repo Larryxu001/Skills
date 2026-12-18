@@ -442,6 +442,11 @@ display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 4px 6p
 .edge-opt svg line{stroke:var(--sub);stroke-width:2;stroke-linecap:round}
 .edge-opt svg path{fill:var(--sub)}
 .edge-opt:hover svg line{stroke:var(--ink)} .edge-opt:hover svg path{fill:var(--ink)}
+.edge-width-row{display:flex;gap:4px;padding:2px 4px 4px}
+.edge-width-opt{flex:1;border:1px solid var(--line);background:transparent;border-radius:8px;color:var(--sub);
+font-size:12px;padding:5px 0;transition:background .12s,color .12s,border-color .12s}
+.edge-width-opt:hover{background:#f0f1f3;color:var(--ink)}
+.edge-width-opt.active{background:var(--ink);border-color:var(--ink);color:#fff}
 .pop-label{font-size:11px;color:var(--faint);margin:2px 4px 6px}
 #canvas-viewport.hand-mode{cursor:grab}
 #canvas-viewport.hand-mode.panning{cursor:grabbing}
@@ -667,7 +672,7 @@ function defaultData() {
 }
 let state = { title:TITLE, nodes:[], edges:[], theme:'dots', badgeSeq:0, selectedNodeId:null, selectedEdgeId:null,
   connectMode:false, connectSourceId:null, handMode:false, placeShape:null,
-  pendingEdge:{ style:'solid', arrow:true }, view:{ x:0, y:0, scale:1 } };
+  pendingEdge:{ style:'solid', arrow:true, width:2 }, view:{ x:0, y:0, scale:1 } };
 
 function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
   ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
@@ -1539,7 +1544,7 @@ function handleConnectClick(id) {
     showToast('这两个节点之间已存在连线');
   else { state.edges.push({ id:'e' + state.connectSourceId + '-' + id + '-' + Date.now(),
       from:state.connectSourceId, to:id,
-      style:state.pendingEdge.style, arrow:state.pendingEdge.arrow, width:2 });
+      style:state.pendingEdge.style, arrow:state.pendingEdge.arrow, width:state.pendingEdge.width || 2 });
     saveData(); showToast('已新增连线 #' + state.connectSourceId + ' → #' + id); }
   state.connectSourceId = null;
   connectBannerText.textContent = '连线模式：继续选择源节点，或点击取消';
@@ -1567,7 +1572,7 @@ $('btn-add-node').addEventListener('click', ev => {
   const pop = $('shape-pop'), was = !pop.classList.contains('hidden');
   closeToolPops(); if (!was) pop.classList.remove('hidden');
 });
-/* 连线类型浮层：只选类型，粗细在连线属性面板改，新连线默认粗细 2 */
+/* 连线类型浮层：6 种类型 + 粗细（细/中/粗）一起选，新连线按所选粗细生成；属性面板改粗细保留 */
 const EDGE_TYPES = [
   { label:'带箭头', style:'solid', arrow:true },
   { label:'无箭头', style:'solid', arrow:false },
@@ -1581,13 +1586,28 @@ function edgePreview(t) {
   return '<svg viewBox="0 0 64 14"><line x1="3" y1="7" x2="' + (t.arrow ? 54 : 61) + '" y2="7"' + dash + '/>' +
     (t.arrow ? '<path d="M54 2 L63 7 L54 12 z"/>' : '') + '</svg>';
 }
-$('edge-pop').innerHTML = '<div class="pop-label">选择连线类型</div><div class="edge-list">' +
-  EDGE_TYPES.map((t, i) => '<button type="button" class="edge-opt" data-edge-type="' + i + '">' +
-    edgePreview(t) + t.label + '</button>').join('') + '</div>';
-$('edge-pop').querySelectorAll('[data-edge-type]').forEach(b =>
-  b.addEventListener('click', () => { const t = EDGE_TYPES[+b.dataset.edgeType];
-    state.pendingEdge.style = t.style; state.pendingEdge.arrow = t.arrow;
-    setConnectMode(true); }));
+const EDGE_WIDTHS = [
+  { label:'细', width:1.5 },
+  { label:'中', width:2 },
+  { label:'粗', width:3 }
+];
+function renderEdgePop() {
+  $('edge-pop').innerHTML = '<div class="pop-label">选择连线类型</div><div class="edge-list">' +
+    EDGE_TYPES.map((t, i) => '<button type="button" class="edge-opt" data-edge-type="' + i + '">' +
+      edgePreview(t) + t.label + '</button>').join('') + '</div>' +
+    '<div class="pop-label">粗细</div><div class="edge-width-row">' +
+    EDGE_WIDTHS.map(w => '<button type="button" class="edge-width-opt' +
+      (state.pendingEdge.width === w.width ? ' active' : '') + '" data-edge-width="' + w.width + '">' +
+      w.label + '</button>').join('') + '</div>';
+  $('edge-pop').querySelectorAll('[data-edge-width]').forEach(b =>
+    b.addEventListener('click', ev => { ev.stopPropagation();
+      state.pendingEdge.width = parseFloat(b.dataset.edgeWidth); renderEdgePop(); }));
+  $('edge-pop').querySelectorAll('[data-edge-type]').forEach(b =>
+    b.addEventListener('click', () => { const t = EDGE_TYPES[+b.dataset.edgeType];
+      state.pendingEdge.style = t.style; state.pendingEdge.arrow = t.arrow;
+      setConnectMode(true); }));
+}
+renderEdgePop();
 $('btn-connect-mode').addEventListener('click', ev => {
   ev.stopPropagation();
   if (state.connectMode) { setConnectMode(false); return; }
