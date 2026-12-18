@@ -412,9 +412,6 @@ border-bottom:1px solid var(--line);border-radius:0}
 .brand h1:focus{background:#fff;box-shadow:0 0 0 1px var(--accent);white-space:normal}
 #save-status{transition:opacity .3s,color .3s}
 #save-status.flash{color:var(--accent)}
-.prop-label-input{flex:1;min-width:0;border:none;background:transparent;padding:2px 0;font-size:11px;font-weight:500;color:var(--faint);outline:none}
-.prop-label-input:hover{color:var(--sub)}
-.prop-label-input:focus{color:var(--ink);border-bottom:1px solid var(--accent)}
 .prop-value-input{width:100%;border:none;border-bottom:1px solid transparent;background:transparent;padding:3px 0;font-size:13px;color:var(--ink);line-height:1.6;outline:none;resize:vertical}
 .prop-value-input:hover{border-bottom-color:var(--line)}
 .prop-value-input:focus{border-bottom-color:var(--accent)}
@@ -508,6 +505,16 @@ border-radius:2px;z-index:6;display:none;box-sizing:border-box}
 white-space:nowrap;font-variant-numeric:tabular-nums;display:none;pointer-events:none}
 .flow-node.resizing .resize-size{display:block}
 .flow-node.resizing{z-index:30}
+/* ===== 节点底色：整卡/形状内部填充，深底自动浅字 ===== */
+.flow-node.dark-fill .node-body{color:#f8fafc}
+.flow-node.dark-fill .node-title{color:#fff}
+.flow-node.dark-fill .node-desc{color:rgba(255,255,255,.86)}
+.flow-node.dark-fill .node-note,.flow-node.dark-fill .node-cat,
+.flow-node.dark-fill .node-field-label{color:rgba(255,255,255,.68)}
+.flow-node.dark-fill .node-field-value{color:#f8fafc}
+.flow-node.dark-fill .node-link{color:#bfdbfe}
+.flow-node.dark-fill .node-id,.flow-node.dark-fill .node-owner{background:transparent!important;color:rgba(255,255,255,.82)!important}
+.flow-node.dark-fill .node-noprops{color:rgba(255,255,255,.72)}
 </style>
 </head>
 <body>
@@ -524,7 +531,7 @@ white-space:nowrap;font-variant-numeric:tabular-nums;display:none;pointer-events
 </div>
 </div>
 <div class="toolbar">
-<button id="btn-hand" class="btn" title="抓手：拖动画布整体平移"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M8 12.5V6a1.6 1.6 0 0 1 3.2 0v5V4.8a1.6 1.6 0 0 1 3.2 0V11V5.6a1.6 1.6 0 0 1 3.2 0V12v-4.4a1.6 1.6 0 0 1 3.2 0v6.2c0 4-2.8 6.7-6.8 6.7-2.9 0-4.6-1.1-6.2-3.6L5.4 13c-.5-.9-.2-2 .7-2.4.7-.3 1.5 0 1.9.7l.9 1.2z" transform="translate(-.8 -.5)"/></svg>抓手</button>
+<button id="btn-hand" class="btn active" title="抓手：拖动画布整体平移"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M8 12.5V6a1.6 1.6 0 0 1 3.2 0v5V4.8a1.6 1.6 0 0 1 3.2 0V11V5.6a1.6 1.6 0 0 1 3.2 0V12v-4.4a1.6 1.6 0 0 1 3.2 0v6.2c0 4-2.8 6.7-6.8 6.7-2.9 0-4.6-1.1-6.2-3.6L5.4 13c-.5-.9-.2-2 .7-2.4.7-.3 1.5 0 1.9.7l.9 1.2z" transform="translate(-.8 -.5)"/></svg>抓手</button>
 <span class="tool-wrap"><button id="btn-add-node" class="btn primary" title="新增节点：先选形状，再点击画布放置"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>节点</button><div id="shape-pop" class="tool-pop hidden"></div></span>
 <span class="tool-wrap"><button id="btn-connect-mode" class="btn" title="连线：先选类型，再依次点击源节点和目标节点"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>连线</button><div id="edge-pop" class="tool-pop hidden"></div></span>
 <select id="theme-select" class="theme-picker" title="背景主题" style="height:30px;border:none;background:transparent;color:#6b7280;font-size:12.5px;border-radius:7px;padding:0 4px;cursor:pointer">
@@ -552,7 +559,7 @@ white-space:nowrap;font-variant-numeric:tabular-nums;display:none;pointer-events
 </header>
 
 <div class="workspace">
-<main id="canvas-viewport" class="theme-dots">
+<main id="canvas-viewport" class="theme-dots hand-mode">
 <div id="connect-banner" class="hidden"><span id="connect-banner-text">连线模式：请先点击源节点</span><button id="btn-cancel-connect">取消</button></div>
 <div class="zoombar">
 <button id="btn-zoom-out">-</button><span id="zoom-label">100%</span><button id="btn-zoom-in">+</button>
@@ -575,6 +582,9 @@ white-space:nowrap;font-variant-numeric:tabular-nums;display:none;pointer-events
 <option value="rect">矩形</option><option value="rounded">圆角矩形</option><option value="square">正方形</option>
 <option value="diamond">菱形</option><option value="circle">圆形</option><option value="ellipse">椭圆形</option>
 <option value="hexagon">六边形</option></select></div>
+<div class="field"><label>底色</label>
+<button type="button" class="color-btn" id="btn-node-fill"><span class="cur-swatch"></span><span class="cur-hex"></span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+</div>
 <div id="props-list"></div>
 <datalist id="category-list"></datalist>
 <div class="add-prop">
@@ -638,14 +648,14 @@ const SHAPES = { rect:{label:'矩形',w:230,h:104}, rounded:{label:'圆角矩形
   diamond:{label:'菱形',w:242,h:210}, circle:{label:'圆形',w:215,h:215}, ellipse:{label:'椭圆形',w:256,h:158}, hexagon:{label:'六边形',w:246,h:150} };
 function shapeOf(n) { return SHAPES[n && n.shape] ? n.shape : 'rect'; }
 function nodeW(n) { return n && n.w > 0 ? n.w : SHAPES[shapeOf(n)].w; }
-function shapeSvgMarkup(n, barColor) {
+function shapeSvgMarkup(n, barColor, fillColor) {
   const sh = shapeOf(n), clipId = 'shape-clip-' + String(n.id).replace(/[^a-zA-Z0-9_-]/g, '_');
   let shape = '';
   if (sh === 'diamond') shape = '<polygon points="50,0.6 99.4,50 50,99.4 0.6,50"/>';
   else if (sh === 'hexagon') shape = '<polygon points="25,0.6 75,0.6 99.4,50 75,99.4 25,99.4 0.6,50"/>';
   else if (sh === 'circle' || sh === 'ellipse') shape = '<ellipse cx="50" cy="50" rx="49.4" ry="49.4"/>';
   else shape = '<rect x="0.6" y="0.6" width="98.8" height="98.8" rx="' + (sh === 'rounded' ? 16 : 4.5) + '"/>';
-  const outline = shape.replace('/>', ' class="shape-outline"/>');
+  const outline = shape.replace('/>', ' class="shape-outline"' + (fillColor ? ' style="fill:' + fillColor + '"' : '') + '/>');
   return '<svg class="shape-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
     '<defs><clipPath id="' + clipId + '">' + shape + '</clipPath></defs>' + outline +
     (barColor ? '<g clip-path="url(#' + clipId + ')"><rect x="0" y="0" width="100" height="1.6" fill="' + barColor + '"/></g>' : '') +
@@ -703,7 +713,7 @@ function defaultData() {
     theme: DIAGRAM_DATA.theme || 'dots' }));
 }
 let state = { title:TITLE, nodes:[], edges:[], theme:'dots', badgeSeq:0, selectedNodeId:null, selectedEdgeId:null,
-  connectMode:false, connectSourceId:null, handMode:false, placeShape:null,
+  connectMode:false, connectSourceId:null, handMode:true, placeShape:null,
   pendingEdge:{ style:'solid', arrow:true, width:2 }, view:{ x:0, y:0, scale:1 } };
 
 function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
@@ -768,6 +778,10 @@ function normalizeNode(n) {
       type: PROP_TYPES[p.type] ? p.type : 'text',
       value: p.value == null ? '' : String(p.value) };
   });
+  const fillProp = n.props.find(pr => pr && (pr.type === 'fill' || pr.key === 'fill'));
+  if (fillProp) { if (!n.fill && fillProp.value) n.fill = fillProp.value;
+    n.props = n.props.filter(pr => pr !== fillProp); }
+  if (n.fill && colorCss(n.fill)) n.fill = colorCss(n.fill); else delete n.fill;
   if (!SHAPES[n.shape]) n.shape = 'rect';
   ['w','h'].forEach(k => { const v = Math.round(+n[k]); if (v > 0) n[k] = v; else delete n[k]; });
   ['title','badge','desc','owner','category','color','link','note','fields'].forEach(k => delete n[k]);
@@ -900,7 +914,8 @@ function applyTitle() {
 })();
 function applyTheme() {
   if (!THEMES[state.theme]) state.theme = 'dots';
-  viewport.className = 'theme-' + state.theme;
+  viewport.classList.remove('theme-dots','theme-white','theme-grid','theme-warm','theme-blueprint','theme-dark');
+  viewport.classList.add('theme-' + state.theme);
   themeSelect.value = state.theme;
 }
 themeSelect.addEventListener('change', () => { state.theme = themeSelect.value; applyTheme(); saveData(); });
@@ -927,6 +942,10 @@ function nodeH(n) { if (n && n.h > 0) return n.h; const el = document.getElement
 function catOf(n) { const v = propVal(n, 'category');
   return CATEGORIES[v] || Object.values(CATEGORIES).find(c => c.label === v) || Object.values(CATEGORIES)[0]; }
 function nodeColor(n) { return colorCss(propVal(n, 'color')) || catOf(n).bar; }
+function nodeFill(n) { return colorCss(n && n.fill) || '#ffffff'; }
+function isDarkFill(n) { const p = parseColor(nodeFill(n)); if (!p) return false;
+  const mix = v => v * p.a + 255 * (1 - p.a);
+  return (0.299 * mix(p.r) + 0.587 * mix(p.g) + 0.114 * mix(p.b)) < 140; }
 function edgeColor(e) { return colorCss(e.color) || '#94a3b8'; }
 function edgeDash(e) { return e.style === 'dashed' ? '8 5' : e.style === 'dotted' ? '2 5' : ''; }
 
@@ -1184,7 +1203,7 @@ function renderNodes() {
     normalizeNode(node);
     const cat = catOf(node);
     const el = document.createElement('div');
-    el.id = 'node-' + node.id; el.className = 'flow-node shape-' + shapeOf(node) + (node.w || node.h ? ' custom-size' : ''); el.dataset.shape = shapeOf(node);
+    el.id = 'node-' + node.id; el.className = 'flow-node shape-' + shapeOf(node) + (node.w || node.h ? ' custom-size' : '') + (isDarkFill(node) ? ' dark-fill' : ''); el.dataset.shape = shapeOf(node);
     el.style.width = nodeW(node) + 'px';
     if (node.h) { el.style.height = node.h + 'px'; el.style.minHeight = node.h + 'px'; }
     if (String(state.selectedNodeId) === String(node.id)) el.classList.add('selected');
@@ -1223,7 +1242,7 @@ function renderNodes() {
             escapeHtml(v) + '</span></div></div>';
       }
     });
-    el.innerHTML = shapeSvgMarkup(node, barColor) + '<div class="node-body">' + body + '</div>' +
+    el.innerHTML = shapeSvgMarkup(node, barColor, nodeFill(node)) + '<div class="node-body">' + body + '</div>' +
       ['nw','n','ne','e','se','s','sw','w'].map(d =>
         '<span class="resize-handle" data-dir="' + d + '"></span>').join('') +
       '<span class="resize-size"></span>';
@@ -1285,6 +1304,7 @@ function selectNode(id) {
   openInspector('node');
   inspectorId.textContent = 'ID: ' + node.id;
   $('field-node-shape').value = shapeOf(node);
+  setNodeFillControl(node);
   normalizeNode(node);
   renderPropsEditor(node);
   renderEdges();
@@ -1327,8 +1347,23 @@ function setColorControls(kind, color) {
   btn.querySelector('.cur-hex').textContent = p ? (p.a >= 1 ? p.hex.toUpperCase()
     : 'rgba(' + p.r + ',' + p.g + ',' + p.b + ',' + p.a + ')') : color;
 }
+function setNodeFillControl(node) {
+  const btn = $('btn-node-fill'); if (!btn || !node) return;
+  const cur = nodeFill(node), p = parseColor(cur);
+  btn.querySelector('.cur-swatch').style.backgroundColor = cur;
+  btn.querySelector('.cur-hex').textContent = node.fill
+    ? (p && p.a >= 1 ? p.hex.toUpperCase() : cur) : 'Automatic（白底）';
+}
 function applyColor(kind, color) {
-  /* kind: 'edge' 或 { propId }（节点色条属性） */
+  /* kind: 'edge'、{ propId }（节点色条属性）或 { fill:true }（节点底色） */
+  if (kind && kind.fill) {
+    const n = state.nodes.find(x => String(x.id) === String(state.selectedNodeId));
+    if (!n) return;
+    if (color === 'automatic') delete n.fill;
+    else { const c = colorCss(color); if (!c) return; n.fill = c; }
+    saveData(); renderNodes(); setNodeFillControl(n);
+    return;
+  }
   if (kind && kind.propId) {
     const n = state.nodes.find(x => String(x.id) === String(state.selectedNodeId));
     const pr = n && n.props.find(x => x.id === kind.propId);
@@ -1344,6 +1379,10 @@ function applyColor(kind, color) {
   saveData(); renderEdges(); setColorControls('edge', edgeColor(e));
 }
 function paletteCurrentColor(kind) {
+  if (kind && kind.fill) {
+    const n = state.nodes.find(x => String(x.id) === String(state.selectedNodeId));
+    return n ? nodeFill(n) : '#ffffff';
+  }
   if (kind && kind.propId) {
     const n = state.nodes.find(x => String(x.id) === String(state.selectedNodeId));
     const pr = n && n.props.find(x => x.id === kind.propId);
@@ -1383,6 +1422,7 @@ function openPalette(kind, anchorBtn) {
   $('pal-more-btn').addEventListener('click', () => { closePalette(); openColorsDialog(kind); });
 }
 $('btn-edge-color').addEventListener('click', ev => { ev.stopPropagation(); openPalette('edge', ev.currentTarget); });
+$('btn-node-fill').addEventListener('click', ev => { ev.stopPropagation(); openPalette({ fill:true }, ev.currentTarget); });
 document.addEventListener('mousedown', ev => {
   if (!paletteEl.classList.contains('hidden') && !paletteEl.contains(ev.target)) closePalette();
 });
@@ -1529,10 +1569,8 @@ function renderPropsEditor(node) {
     const item = document.createElement('div'); item.className = 'prop-item';
     item.dataset.propId = pr.id;
     const head = document.createElement('div'); head.className = 'prop-head';
-    const lab = document.createElement('input'); lab.type = 'text';
-    lab.className = 'prop-label-input'; lab.value = pr.label; lab.placeholder = '属性名称';
-    lab.title = '属性名称（直接修改）';
-    lab.addEventListener('input', () => { pr.label = lab.value; saveData(); renderNodes(); });
+    const lab = document.createElement('span');
+    lab.className = 'prop-label'; lab.textContent = pr.label; /* 名称只读标签，不可改名；值可直接编辑，属性只能删除 */
     head.appendChild(lab);
     head.appendChild(iconBtn(ICON_TRASH, '删除此属性', 'danger', () => {
       node.props.splice(i, 1); propDraft = null; saveData();
@@ -1912,6 +1950,12 @@ function buildExportSvg() {
       (e.arrow !== false ? ' marker-end="url(#' + mid + ')"' : '') + '/>';
     if (e.label) edges += '<text x="' + geo.mid.x + '" y="' + (geo.mid.y - 6) + '" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">' + escapeHtml(e.label) + '</text>'; });
   state.nodes.forEach(n => { const cat = catOf(n), h = nodeH(n), w = nodeW(n), sh = shapeOf(n);
+    const dark = isDarkFill(n), txMain = dark ? '#ffffff' : '#0f172a',
+      txSub = dark ? 'rgba(255,255,255,.86)' : '#64748b',
+      txFaint = dark ? 'rgba(255,255,255,.68)' : '#94a3b8',
+      txBadge = dark ? 'rgba(255,255,255,.82)' : cat.badgeText,
+      txLink = dark ? '#bfdbfe' : '#2563eb',
+      txField = dark ? '#f8fafc' : '#475569';
     const centered = sh === 'diamond' || sh === 'circle' || sh === 'ellipse';
     const tx = centered ? w / 2 : (sh === 'hexagon' ? 52 : 16);
     const anchor = centered ? ' text-anchor="middle"' : '';
@@ -1920,20 +1964,20 @@ function buildExportSvg() {
     (n.props || []).forEach(pr => {
       if (pr.type === 'color' || pr.type === 'badge' || !pr.value) return;
       if (pr.type === 'title') {
-        if (badge && centered) { lines.push('<text x="' + tx + '" y="' + y + '"' + anchor + ' font-family="sans-serif" font-size="10" fill="' + cat.badgeText + '">' + escapeHtml(badge) + '</text>'); y += 17; }
-        lines.push('<text x="' + tx + '" y="' + y + '"' + anchor + ' font-family="sans-serif" font-size="13" font-weight="600" fill="#0f172a">' + escapeHtml(pr.value) + '</text>');
-        if (badge && !centered) lines.push('<text x="' + (w - 16) + '" y="' + y + '" text-anchor="end" font-family="sans-serif" font-size="10" fill="' + cat.badgeText + '">' + escapeHtml(badge) + '</text>');
+        if (badge && centered) { lines.push('<text x="' + tx + '" y="' + y + '"' + anchor + ' font-family="sans-serif" font-size="10" fill="' + txBadge + '">' + escapeHtml(badge) + '</text>'); y += 17; }
+        lines.push('<text x="' + tx + '" y="' + y + '"' + anchor + ' font-family="sans-serif" font-size="13" font-weight="600" fill="' + txMain + '">' + escapeHtml(pr.value) + '</text>');
+        if (badge && !centered) lines.push('<text x="' + (w - 16) + '" y="' + y + '" text-anchor="end" font-family="sans-serif" font-size="10" fill="' + txBadge + '">' + escapeHtml(badge) + '</text>');
         y += 20;
       } else if (pr.type === 'textarea' || pr.type === 'note') {
         wrapText(pr.value, centered ? 13 : 17).forEach(ln => {
           lines.push('<text x="' + tx + '" y="' + y + '"' + anchor + ' font-family="sans-serif" font-size="11" fill="' +
-            (pr.type === 'note' ? '#94a3b8' : '#64748b') + '">' + escapeHtml(ln) + '</text>'); y += 16; });
+            (pr.type === 'note' ? txFaint : txSub) + '">' + escapeHtml(ln) + '</text>'); y += 16; });
       } else if (pr.type === 'link') {
-        lines.push('<text x="' + tx + '" y="' + y + '"' + anchor + ' font-family="sans-serif" font-size="10" fill="#2563eb">' + escapeHtml(String(pr.value).slice(0, 34)) + '</text>'); y += 16;
+        lines.push('<text x="' + tx + '" y="' + y + '"' + anchor + ' font-family="sans-serif" font-size="10" fill="' + txLink + '">' + escapeHtml(String(pr.value).slice(0, 34)) + '</text>'); y += 16;
       } else if (pr.type === 'tag' || pr.type === 'category') {
-        lines.push('<text x="' + tx + '" y="' + y + '"' + anchor + ' font-family="sans-serif" font-size="10" font-weight="500" fill="' + cat.badgeText + '">' + escapeHtml(pr.type === 'category' ? cat.label : pr.value) + '</text>'); y += 16;
+        lines.push('<text x="' + tx + '" y="' + y + '"' + anchor + ' font-family="sans-serif" font-size="10" font-weight="500" fill="' + txBadge + '">' + escapeHtml(pr.type === 'category' ? cat.label : pr.value) + '</text>'); y += 16;
       } else {
-        lines.push('<text x="' + tx + '" y="' + y + '"' + anchor + ' font-family="sans-serif" font-size="11" fill="#475569">' + escapeHtml((pr.label ? pr.label + '：' : '') + pr.value) + '</text>'); y += 16;
+        lines.push('<text x="' + tx + '" y="' + y + '"' + anchor + ' font-family="sans-serif" font-size="11" fill="' + txField + '">' + escapeHtml((pr.label ? pr.label + '：' : '') + pr.value) + '</text>'); y += 16;
       }
     });
     let outline = '';
@@ -1944,7 +1988,7 @@ function buildExportSvg() {
     const clipId = 'exp-clip-' + String(n.id).replace(/[^a-zA-Z0-9_-]/g, '_');
     defs += '<clipPath id="' + clipId + '">' + outline + '</clipPath>';
     nodes += '<g transform="translate(' + n.x + ',' + n.y + ')">' +
-      outline.replace('/>', ' fill="#fff" stroke="#e2e8f0" stroke-width="1.2"/>') +
+      outline.replace('/>', ' fill="' + nodeFill(n) + '" stroke="#e2e8f0" stroke-width="1.2"/>') +
       '<g clip-path="url(#' + clipId + ')"><rect width="' + w + '" height="3" fill="' + nodeColor(n) + '"/></g>' +
       lines.join('') + '</g>';
   });
@@ -1976,7 +2020,7 @@ window.addEventListener('load', () => {
   document.addEventListener('click', ev=>{ if(!m.contains(ev.target)) m.classList.add('hidden'); });
   m.querySelectorAll('button').forEach(x=>x.addEventListener('click',()=>m.classList.add('hidden')));
 })();
-  loadData(); applyTitle(); lastSnapshot = snapshotState(); historyReady = true; updateHistoryButtons(); saveStatus.textContent = new Date().toLocaleTimeString('zh-CN', { hour12:false, hour:'2-digit', minute:'2-digit' }) + ' 已保存'; refreshCategoryOptions(); applyTheme(); renderNodes(); setTimeout(fitView, 80);
+  loadData(); applyTitle(); lastSnapshot = snapshotState(); historyReady = true; updateHistoryButtons(); saveStatus.textContent = new Date().toLocaleTimeString('zh-CN', { hour12:false, hour:'2-digit', minute:'2-digit' }) + ' 已保存'; refreshCategoryOptions(); applyTheme(); setHandMode(true); renderNodes(); setTimeout(fitView, 80);
 });
 </script>
 </body>
