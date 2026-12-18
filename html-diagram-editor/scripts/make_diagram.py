@@ -8,6 +8,7 @@
             "categories": {"键": {"label": "中文名", "bar": "#2563eb"}},   # 可选
             "nodes": [{"id": "1", "x": 40, "y": 200,                      # x/y 可选
                        "shape": "rect|rounded|square|diamond|circle|ellipse|hexagon",  # 可选,默认 rect
+                       "w": 320, "h": 160,   # 可选节点宽高(拖拽画出/自定义尺寸),不给用形状默认
                        "props": [{"key": "title", "label": "标题", "type": "title", "value": "..."},
                                  {"label": "副标题", "type": "text", "value": "..."}]}],  # v5 统一属性数组
             # 旧格式仍兼容并自动迁移为 props: title/badge/desc/owner/category/color/link/note/fields
@@ -131,6 +132,13 @@ def main():
         n["id"] = i
         if n.get("shape") not in ("rect","rounded","square","diamond","circle","ellipse","hexagon"):
             n["shape"] = "rect"
+        for k in ("w", "h"):  # 自定义宽高:正数保留取整,无效删除走形状默认
+            try:
+                v = round(float(n[k]))
+                if v > 0: n[k] = v
+                else: n.pop(k, None)
+            except (KeyError, TypeError, ValueError):
+                n.pop(k, None)
         normalize_props(n, seq)  # 统一 props；标号默认按创建先后自动 #1、#2…
     idset = set(ids)
     edges = [e for e in edges if str(e.get("from")) in idset and str(e.get("to")) in idset]
