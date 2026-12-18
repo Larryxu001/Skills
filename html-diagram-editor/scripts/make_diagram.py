@@ -4,10 +4,15 @@
 用法:
   python3 make_diagram.py input.json [-o out.html] [--template path]
 输入 JSON: {"title": "...", "type": "flowchart|mindmap|org|graph",
+            "theme": "dots|white|grid|warm|blueprint|dark",                # 可选,默认 dots
             "categories": {"键": {"label": "中文名", "bar": "#2563eb"}},   # 可选
             "nodes": [{"id": "1", "title": "...", "desc": "...", "owner": "标签",
-                       "category": "键", "x": 40, "y": 200}],              # x/y 可选
-            "edges": [{"from": "1", "to": "2", "label": "是"}]}            # label 可选
+                       "category": "键", "color": "#ff6600",               # 色条任意RGB,可选
+                       "link": "https://...", "note": "备注",              # 可选,有则卡片展示
+                       "x": 40, "y": 200}],                                # x/y 可选
+            "edges": [{"from": "1", "to": "2", "label": "是",               # label 可选
+                       "color": "#dc2626", "style": "solid|dashed|dotted", # 可选
+                       "width": 2, "arrow": true}]}                        # 可选
 无坐标时自动布局: flowchart/org 按最长路径分层(左→右), mindmap 按树形(根在左),
 graph 按分层; 已给坐标的节点保留原位(全给则不布局)。
 """
@@ -93,6 +98,7 @@ def main():
         e.setdefault("id", f"e{e['from']}-{e['to']}")
     data["edges"] = edges
     data.setdefault("title", "交互式图表"); data.setdefault("type", "flowchart")
+    if data.get("theme") not in ("dots","white","grid","warm","blueprint","dark"): data["theme"]="dots"
     if not all("x" in n and "y" in n for n in nodes):
         (layout_mindmap if data["type"] == "mindmap" else layout_flow)(nodes, edges)
     tpl = Path(a.template).read_text(encoding="utf-8")
