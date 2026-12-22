@@ -2,10 +2,11 @@
 
 Reusable Agent Skills maintained by `Larryxu001`. 每个 skill 一个文件夹，遵循开放的 [Agent Skills specification](https://agentskills.io/specification)，Claude Code、Codex、Gemini CLI 等支持 `SKILL.md` 的 agent 都可单独安装调用。
 
-## Available skills（11）
+## Available skills（12）
 
 | Skill | 用途 | 安装 |
 | --- | --- | --- |
+| [`add-site-via-oracle`](add-site-via-oracle/) | 把网站加入“走甲骨文服务器”的分流名单：测试、改 PAC、重启隧道、验证（Windows） | `npx skills add Larryxu001/Skills --skill add-site-via-oracle` |
 | [`aichainmapui`](aichainmapui/) | 编辑型研究页、知识地图、产业链解读与内容库的视觉系统 | `npx skills add Larryxu001/Skills --skill aichainmapui` |
 | [`agent-feishu-onboarding`](agent-feishu-onboarding/) | AI 员工飞书入职：工作群/全员群、桥接唤醒、汇报路由 | `npx skills add Larryxu001/Skills --skill agent-feishu-onboarding` |
 | [`agent-operating-rules`](agent-operating-rules/) | 多 agent 协作通用操作规则 | `npx skills add Larryxu001/Skills --skill agent-operating-rules` |
