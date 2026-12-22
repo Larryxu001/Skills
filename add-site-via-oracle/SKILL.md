@@ -1,11 +1,18 @@
 ---
 name: add-site-via-oracle
-description: 把网站加入（或移出）"走甲骨文服务器"的分流名单：找出相关域名、改 PAC 规则、重启隧道并验证。只要用户说"把某网站加到甲骨文"、"某网址通过甲骨文服务器走"、"某网站打不开，走甲骨文"、"现在哪些网站走甲骨文"、"从甲骨文名单删掉某网站"，就使用这个 skill。仅适用于 Windows 上已经搭好 SSH 隧道和 PAC 的电脑，不负责从零搭建。
+description: 从零搭建"指定网站走自己的甲骨文服务器"的分流，并管理网站名单：配置服务器、SSH 隧道、PAC、开机启动，以及加入、移出、查看和排查网站。只要用户说"把某网站加到甲骨文"、"某网址通过甲骨文服务器走"、"某网站打不开，走甲骨文"、"现在哪些网站走甲骨文"、"从甲骨文名单删掉某网站"、"在新电脑上搭一套甲骨文分流"、"从零搭建甲骨文代理"，就使用这个 skill。适用于 Windows，不需要管理员权限。
 ---
 
-# 加网站走甲骨文
+# 网站走甲骨文
 
-浏览器通过 PAC 文件决定每个网站走哪条线路。名单写在隧道脚本的 `var viaOracle = [...]` 里，名单中的域名连同所有子域名都走 SSH 隧道，从服务器出去。
+浏览器通过 PAC 文件决定每个网站走哪条线路。名单里的网站走 SSH 隧道，从你自己的服务器出去，其他网站不受影响。
+
+## 先判断要做什么
+
+- `%USERPROFILE%\bin\oracle-tunnel.ps1` **不存在**：还没搭建。读 [references/setup.md](references/setup.md)，按顺序做完，再回来加网站。
+- **已存在**：直接看下面的"加网站"。不要重新安装。
+
+## 管理名单
 
 所有操作都用本 skill 的 `scripts/site-route.ps1`，不要手工改名单：
 
@@ -21,7 +28,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File <skill 目录>\scripts\site-
 | `reload` | 重启隧道，让新名单生效 |
 | `verify` | 确认新名单已生效，且走隧道能连上 |
 
-默认值：隧道脚本 `%USERPROFILE%\bin\oracle-tunnel.ps1`，SOCKS 端口 1081，PAC `http://localhost:1082/proxy.pac`。不同时用 `-TunnelScript`、`-SocksPort`、`-PacUrl`、`-Keepalive` 指定。
+### 三种规则
+
+`add` 用 `-Mode` 选择，不写就是 `all`：
+
+| 模式 | 范围 | 什么时候用 |
+|---|---|---|
+| `all` | 域名和所有子域名 | 默认，绝大多数网站 |
+| `subdomains` | 只有子域名，不含主域名和 `www` | 登录、应用等子域名要走服务器，但首页从国外访问会跳到国际版 |
+| `exact` | 只有这一个主机名 | 大网站里只有个别服务打不开，其余要留在原线路，例如只加 `mail.example.com` |
+
+默认值：隧道脚本 `%USERPROFILE%\bin\oracle-tunnel.ps1`，SOCKS 端口 1081，PAC `http://localhost:1082/proxy.pac`。不同时，用 `-TunnelScript`、`-SocksPort`、`-PacUrl`、`-Keepalive` 指定。
 
 ## 加网站
 
